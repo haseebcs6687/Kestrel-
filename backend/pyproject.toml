@@ -22,7 +22,11 @@ dev = [
     "pytest",
     "httpx",
     "ruff",
+    "kestrel-client",
 ]
+
+[tool.uv.sources]
+kestrel-client = { path = "../sdk/python", editable = true }
 
 [tool.ruff]
 line-length = 100

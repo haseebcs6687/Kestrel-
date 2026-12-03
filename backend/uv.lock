@@ -279,6 +279,7 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "httpx" },
+    { name = "kestrel-client" },
     { name = "pytest" },
     { name = "ruff" },
 ]
@@ -300,6 +301,24 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "httpx" },
+    { name = "kestrel-client", editable = "../sdk/python" },
+    { name = "pytest" },
+    { name = "ruff" },
+]
+
+[[package]]
+name = "kestrel-client"
+version = "0.1.0"
+source = { editable = "../sdk/python" }
+dependencies = [
+    { name = "httpx" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "httpx" }]
+
+[package.metadata.requires-dev]
+dev = [
     { name = "pytest" },
     { name = "ruff" },
 ]
