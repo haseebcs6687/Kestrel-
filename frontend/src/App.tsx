@@ -1,8 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
+import { createBrowserRouter, RouterProvider } from "react-router";
+import { buildRoutes } from "@/app/router";
 import { ThemeProvider } from "@/app/theme";
-import { AppShell } from "@/components/layout/AppShell";
-import { PageHeader } from "@/components/layout/PageHeader";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -13,24 +12,7 @@ const queryClient = new QueryClient({
   },
 });
 
-const router = createBrowserRouter([
-  {
-    path: "/",
-    element: <AppShell />,
-    children: [
-      { index: true, element: <Navigate to="/dashboard" replace /> },
-      {
-        path: "dashboard",
-        element: (
-          <PageHeader
-            title="Dashboard"
-            breadcrumbs={[{ label: "Home", to: "/dashboard" }, { label: "Dashboard" }]}
-          />
-        ),
-      },
-    ],
-  },
-]);
+const router = createBrowserRouter(buildRoutes(import.meta.env.DEV));
 
 export function App() {
   return (
