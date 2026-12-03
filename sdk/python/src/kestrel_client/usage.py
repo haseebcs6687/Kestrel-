@@ -39,14 +39,20 @@ def usage_from_ollama(resp: Any) -> tuple[int, int] | None:
 
 
 def usage_from_gemini(resp: Any) -> tuple[int, int] | None:
-    """Extract (input_tokens, output_tokens) from Gemini usage_metadata responses."""
+    """Extract (input_tokens, output_tokens) from Gemini usage_metadata or usageMetadata."""
     metadata = _get_attr_or_key(resp, "usage_metadata")
+    if metadata is None:
+        metadata = _get_attr_or_key(resp, "usageMetadata")
     if metadata is None:
         return None
     prompt_count = _as_non_negative_int(_get_attr_or_key(metadata, "prompt_token_count"))
     if prompt_count is None:
+        prompt_count = _as_non_negative_int(_get_attr_or_key(metadata, "promptTokenCount"))
+    if prompt_count is None:
         return None
     raw_candidates = _get_attr_or_key(metadata, "candidates_token_count")
+    if raw_candidates is None:
+        raw_candidates = _get_attr_or_key(metadata, "candidatesTokenCount")
     if raw_candidates is None:
         return prompt_count, 0
     candidates_count = _as_non_negative_int(raw_candidates)

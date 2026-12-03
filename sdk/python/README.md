@@ -98,4 +98,5 @@ kestrel.close()
 - Single-event dispatch (no batch endpoint yet).
 - Local estimator uses a rough `len(text) // 4` heuristic (`token_source="estimated"`).
 - Usage extractors are verified against provider docs and not yet verified against live third-party client libraries (scheduled for Milestone 9b).
+- When Kestrel is unreachable, process exit can be delayed by up to the 5-second shutdown budget.
 - In-memory queue drops newest events if saturated and loses buffered events on abrupt `SIGKILL`/crash.

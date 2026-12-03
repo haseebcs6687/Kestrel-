@@ -231,14 +231,18 @@ def test_usage_extractors_dict_and_object_fakes() -> None:
     assert usage_from_ollama({"prompt_eval_count": 50}) is None
     assert usage_from_ollama(None) is None
 
-    # Gemini
+    # Gemini (snake_case SDK objects & REST camelCase JSON dicts)
     assert usage_from_gemini(
         {"usage_metadata": {"prompt_token_count": 100, "candidates_token_count": 40}}
     ) == (100, 40)
+    assert usage_from_gemini(
+        {"usageMetadata": {"promptTokenCount": 9, "candidatesTokenCount": 8}}
+    ) == (9, 8)
     assert usage_from_gemini(
         SimpleNamespace(
             usage_metadata=SimpleNamespace(prompt_token_count=12, candidates_token_count=None)
         )
     ) == (12, 0)
     assert usage_from_gemini({"usage_metadata": {"candidates_token_count": 40}}) is None
+    assert usage_from_gemini({"usageMetadata": {"candidatesTokenCount": 8}}) is None
     assert usage_from_gemini(SimpleNamespace()) is None
