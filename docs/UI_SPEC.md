@@ -102,7 +102,8 @@ Active route links set `aria-current="page"`.
 
 | Page | Purpose | Data Source (Endpoint) | Key Components | Milestone |
 |---|---|---|---|---|
-| Login | Authenticate operator into workspace | `/api/v1/auth/login` | `Card`, form inputs, `Button` | M10b |
+| Login | Authenticate operator into workspace | `/api/v1/auth/login` | `AuthLayout`, `Card`, `Button`, alert | M10b |
+| Register | Provision new admin user & workspace | `/api/v1/auth/register` | `AuthLayout`, `Card`, field validation | M10b |
 | Dashboard | Executive summary of usage, cost & health | Usage and cost summaries | `StatCard`, `ChartCard`, `DeltaBadge`, `RangeTabs` | M12 |
 | Usage | Searchable feed & token volume breakdown | `/api/v1/usage/events` & analytics | `RangeTabs`, `ChartCard`, `SimpleTable`, filters | M12 |
 | Costs | Workspace spend by model, app & provider | Pricing & analytics endpoints | `StatCard`, `ChartCard`, `ProgressBarList` | M12 |
@@ -113,6 +114,14 @@ Active route links set `aria-current="page"`.
 | Users | Manage members, roles & password resets | `/api/v1/users` | `SimpleTable`, `Badge`, `Button` | M15 |
 | Audit Log | Immutable workspace security audit trail | `/api/v1/audit-logs` | `SimpleTable`, filter controls, `Badge` | M15 |
 | Settings | Workspace retention, budgets & defaults | Workspace settings endpoints | `Card`, `Button`, form controls | M15 |
+
+---
+
+## 10b. Auth Views & User Menu (M10b)
+- **`AuthLayout`**: Standalone unchromed view (no sidebar or topbar) with `ThemeToggle` in header, centered Kestrel brand + short tagline, single `Card` container, and footer link toggling `/login` and `/register`.
+- **`LoginPage` (`/login`)**: Fields: `Email` (`autoComplete="username"`), `Password` (`autoComplete="current-password"` + Show/Hide toggle `aria-pressed`), submit (`"Signing in…"` while pending, double-submit blocked). States: `?reason=expired` info banner, `role="alert"` focused on error; password cleared on failure while email persists.
+- **`RegisterPage` (`/register`)**: Fields: `Email` (`autoComplete="email"`), `Password` (`autoComplete="new-password"`, live `"12–128 characters"` helper turning error state), `Workspace name` (`2–120 characters`). Server 422 errors highlight fields with safe client copy; 403 disabled & 409 conflict display safe alerts; auto-logins or redirects to `/login` with `"Account created. Please sign in."`.
+- **`UserMenu` (Topbar)**: Replaces `"Not signed in"` when authenticated. Trigger shows visually truncated email (`aria-label` holds full email); dropdown displays email, workspace name, role `Badge`, and `Sign out` item (`Escape` closes & restores trigger focus).
 
 ---
 

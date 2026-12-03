@@ -390,3 +390,24 @@
 - **Decision**: Restrict `localStorage` usage strictly to `"kestrel.theme"` and `"kestrel.sidebar"` wrapped in `try/catch`, load `public/theme-init.js` via `<script src="/theme-init.js"></script>` in `<head>` to prevent theme flash on load without inline scripts, and reserve authentication tokens strictly for in-memory state + `HttpOnly` refresh cookies (Milestone 10b).
 - **Consequences**:
   - Enables strict zero-inline-script CSP headers at Nginx deployment time with flicker-free initial theme rendering.
+
+---
+
+## ADR-040: Frontend session handling: access token in memory only, refresh through the HttpOnly cookie with the CSRF header, a module-level single-flight refresh (plus Web Locks across tabs), reactive 401 retry once
+
+- **Status**: Accepted (2026-12-04)
+- **Context**: Persisting bearer access tokens in browser storage creates XSS exfiltration risk, whereas concurrent 401 responses or React StrictMode double-mounts calling `/api/v1/auth/refresh` simultaneously would trip backend reuse detection (ADR-024) and revoke the user's entire token family.
+- **Decision**: Keep access tokens strictly in a module-level JavaScript closure (`tokenStore.ts`), exchange `kestrel_refresh` HttpOnly cookies through `POST /api/v1/auth/refresh` with `X-Kestrel-Client: web`, deduplicate concurrent refreshes via an in-tab module-level single-flight promise wrapped inside `navigator.locks.request("kestrel-session-refresh", ...)` where supported, deduplicate `AuthProvider` bootstrap across `React.StrictMode`, and retry non-auth requests once on 401 while keeping network/5xx refresh failures non-destructive (`"unavailable"` state).
+- **Consequences**:
+  - Zero token material touches disk, browser storage, URLs, logs, or React Query cache.
+  - Page reloads silently rehydrate sessions via `/auth/refresh` without triggering reuse detection false positives.
+
+---
+
+## ADR-041: Auth route guards, open-redirect-safe next parameter and query-cache clearing on identity change
+
+- **Status**: Accepted (2026-12-04)
+- **Context**: Unauthenticated navigation redirects via `?next=` risk open-redirect phishing attacks (`//evil.com`, `https://...`, backslash/control tricks), and switching identities in a shared React Query client can expose prior tenant/user data.
+- **Decision**: Validate every redirect target with `safeNextPath` (accepting only single leading `/`, rejecting `//`, `\`, `://`, and control characters before and after URI decoding, defaulting to `/dashboard`), isolate `/login` and `/register` inside `PublicOnly` + `AuthLayout`, protect application screens under `RequireAuth`, and invoke `queryClient.clear()` on login, logout, and session expiration.
+- **Consequences**:
+  - Prevents open redirects and cross-account client cache bleed cleanly by construction.

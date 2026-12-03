@@ -15,9 +15,10 @@
   - Milestone 8: API keys and telemetry ingestion: `api_keys` and `usage_events` tables (migration `0004`), `kst_` keys hashed via SHA-256, `X-API-Key` auth, strict `POST /api/v1/ingest/events` with `ON CONFLICT DO NOTHING` idempotency, and `GET /api/v1/usage/events` feed (Tag: `m8-api-keys-ingest`).
   - Milestone 9a: Standalone Python telemetry client SDK (`sdk/python/` `kestrel-client`), non-echoing 422 validation errors (ADR-034), contract test against real backend, and SDK CI job (Tag: `m9a-python-sdk`; reconciled Milestone 10a).
   - Milestone 10a: Frontend foundation & design system (`frontend/` Vite + React + TypeScript strict + Tailwind v4 + shadcn/ui + self-hosted IBM Plex Sans + Apache ECharts + `/design-system` + `docs/UI_SPEC.md` + frontend CI job) (Tag: `m10a-frontend-foundation`).
-- **Current Milestone**: Milestone 10a complete (Milestone 9b remains ON HOLD pending the author's RAG app details).
+  - Milestone 10b: Frontend authentication & session flow (memory-only `tokenStore.ts`, `apiFetch` single-flight + Web Locks refresh, `AuthProvider` StrictMode-safe bootstrap, `RequireAuth`/`PublicOnly` + `safeNextPath`, `/login`, `/register`, `UserMenu`, and 35 passing Vitest tests) (Tag: `m10b-login-session`).
+- **Current Milestone**: Milestone 10b complete (Milestone 9b remains ON HOLD pending the author's RAG app details).
 - **Known Bugs**: None.
-- **Next Action**: Milestone 10b — Frontend authentication views (`/login`), in-memory access token state, HttpOnly refresh cookie bootstrap, silent background refresh, and protected routes (or Milestone 9b once RAG app path/library/provider are supplied).
+- **Next Action**: Milestone 11 — Pricing and analytics API (plus a clearly labelled demo-data seed script) — or Milestone 9b once RAG app path/library/provider are supplied.
 
 ## Development Workflow
 - **Direct-to-Main**: Development proceeds directly on branch `main` using Conventional Commits. No feature branch overhead or pull request delays for solo implementation.

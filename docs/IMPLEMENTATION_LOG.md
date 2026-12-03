@@ -1,5 +1,20 @@
 # Implementation Log — Kestrel AI Control Center
 
+## 2026-12-04 — Milestone 10b: Frontend Authentication, Session Refresh & Auth Views
+
+### Objectives
+- Part 0 — Milestone 10a Follow-Ups:
+  - Deleted stray `smoke.log`, confirmed `$env:TEMP\minia` removal, removed the global `react-hooks/set-state-in-effect` ESLint disable by replacing `useEffect` in `DesignSystemPage` with `useMemo`, aligned `@types/node` to `^24` (`24.19.4`), and recorded the ordered pre-push quality gate in `docs/PROJECT_CONTEXT.md`.
+- Contract & API Session Client (`frontend/src/lib/types.ts`, `src/lib/api/`):
+  - Mirrored backend Pydantic auth schemas (`TokenResponse`, `UserRead`, `MeResponse`, `RegisterRequest`, `LoginRequest`) manually with source annotations.
+  - Built closure-only `tokenStore.ts`, safe `apiFetch` (15s timeout, 204/non-JSON handling, sanitized user-facing messages, 422 `fieldErrors`, single 401 refresh-and-retry excluding auth paths), `logoutRequest()`, and module-level single-flight `refreshSession()` with `navigator.locks` (`X-Kestrel-Client: web`, preserving session on transient 5xx/network outages via `RefreshUnavailableError`).
+- Auth State, Route Guards & Pages (`src/app/`, `src/components/`, `src/pages/`):
+  - Implemented StrictMode-safe `AuthProvider`, `safeNextPath` open-redirect guard, `RequireAuth` (`?next=` / `?reason=expired` / `"unavailable"` Retry view), `PublicOnly`, `AuthLayout`, `LoginPage` (`useDocumentTitle`, password toggle, focused `role="alert"`, password clear on error), `RegisterPage` (live `12–128` helper, 422/409/403 mapping, auto-login fallback), Topbar `UserMenu` (shadcn `DropdownMenu` with workspace, role `Badge`, `Sign out`, `Escape` focus restore), and personalized `DashboardPage`.
+- Verification & Documentation:
+  - Expanded Vitest suite to 35 passing tests across 9 files (`StrictMode` 1-refresh proof, 5-concurrent-401 1-refresh proof, storage/console leak scans, `safeNextPath`, page UX, `vitest-axe`), verified live Vite/FastAPI `/api` proxy (cookie survival, rotation, 403 missing header, 401 replay, 0 DB rows, closed ports, zero leaked secrets in logs), authored `ADR-040`/`ADR-041`, and updated docs.
+
+---
+
 ## 2026-12-04 — Milestone 10a: Frontend Foundation, Design System & Part 0 Reconciliations
 
 ### Objectives

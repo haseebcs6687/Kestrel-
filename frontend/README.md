@@ -2,44 +2,48 @@
 
 React + TypeScript + Vite single-page dashboard for **Kestrel AI Control Center**.
 
-## Commands
+## Auth Architecture
 
-Run all commands from `frontend/` (Node 24 pinned in `.nvmrc`):
+- **In-memory access token**: Stored strictly in module memory (`src/lib/api/tokenStore.ts`); never written to `localStorage`, `sessionStorage`, `indexedDB`, cookies, URLs, DOM, or React Query cache.
+- **HttpOnly cookie refresh + CSRF**: `/api/v1/auth/refresh` and `/api/v1/auth/logout` authenticate via the `kestrel_refresh` HttpOnly cookie with header `X-Kestrel-Client: web`.
+- **Single-flight + Web Locks**: Concurrent 401s share one in-flight `refreshSession()` promise (`src/lib/api/session.ts`) wrapped in `navigator.locks` across tabs so rotating cookies never trip reuse detection; `AuthProvider` deduplicates bootstrap under `React.StrictMode`.
+- **Guards & redirects**: `RequireAuth` redirects to `/login?next=<encoded>` (or `?reason=expired`) validated by `safeNextPath`; `PublicOnly` sends authenticated users to `/dashboard`; `queryClient.clear()` clears caches on login and logout.
 
-```bash
-npm ci                 # Install exact locked dependencies
-npm run dev            # Start Vite dev server at http://127.0.0.1:5173
-npm run lint           # ESLint (TypeScript, React Hooks, jsx-a11y)
-npm run format:check   # Prettier check
-npm run typecheck      # Strict TypeScript check (tsc -b --noEmit)
-npm test -- --run      # Vitest unit, token contrast, hex-scan, router, and axe a11y tests
-npm run build          # Production build to dist/ (tree-shakes /design-system)
-```
+## Running Locally
 
-## Viewing the Design System
-
-The interactive `/design-system` catalog renders only when `import.meta.env.DEV` is `true` and is excluded from production bundles.
+Start both backend and frontend in separate terminals (ensure `docker compose up -d` is running):
 
 ```bash
+# Terminal 1 — Backend API (127.0.0.1:8000)
+cd backend
+uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+
+# Terminal 2 — Frontend SPA (127.0.0.1:5173)
 cd frontend
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173/design-system`.
+Open `http://127.0.0.1:5173` (dev-only design catalog: `http://127.0.0.1:5173/design-system`).
 
-## Structure
+### Troubleshooting
 
-- `public/theme-init.js` — external head script reading `localStorage["kestrel.theme"]` before paint (no inline scripts).
-- `src/styles/tokens.css` — canonical light (`:root`) and dark (`.dark`) CSS variables + reduced-motion rules.
-- `src/app/` — theme provider (`theme.tsx`), navigation registry (`nav.ts`), and route builder (`router.tsx`).
-- `src/components/ui/` — shadcn/ui copy-in primitives (`Button`, `Card`, `Badge`).
-- `src/components/layout/` — `AppShell`, `Sidebar`, `Topbar`, `PageHeader`.
-- `src/components/common/` — `DeltaBadge`, `StatCard`, `RangeTabs`, `SimpleTable`, `ProgressBarList`, `Skeleton`, `EmptyState`, `ErrorState`, `ThemeToggle`, `StatusDot`.
-- `src/components/charts/` — tree-shaken ECharts (`echarts.ts`, `useChartTheme.ts`, `Sparkline.tsx`, `ChartCard.tsx`).
-- `src/pages/` — `DashboardPage`, `NotFoundPage`, dev-only `DesignSystemPage`.
+- **"Can't reach the server" screen**: Backend uvicorn is not running on `127.0.0.1:8000` or `/api` proxy timed out; start uvicorn and click **Retry**.
+- **Stale refresh cookie / stuck login loop**: Clear site cookies for `127.0.0.1` or sign in again (`/login`).
+- **Port 5173 or 8000 already in use**: `strictPort: true` exits rather than switching ports (required for single-origin cookies); stop the conflicting process.
 
-## Adding Components & Design Rules
+## Commands & Checks
 
-- **Adding shadcn/ui components**: run `npx shadcn@latest add <component>` from `frontend/`, verify `@/lib/utils` imports, and style exclusively with semantic token utilities.
-- **Tokens rule**: all hex color literals belong strictly in `src/styles/tokens.css` (enforced by automated test in `src/test/tokens-and-config.test.ts`). Charts read runtime CSS custom properties via `useChartTheme`.
-- **Single-origin `/api` proxy**: `vite.config.ts` proxies `/api/*` to `http://127.0.0.1:8000` (`changeOrigin: true`). Leave `VITE_API_BASE_URL=` empty in local `.env` files, and never place secrets in `VITE_*` variables.
+```bash
+npm ci                 # Install exact locked dependencies (Node 24 in .nvmrc)
+npm run lint           # ESLint (TypeScript, React Hooks, jsx-a11y)
+npm run format:check   # Prettier check
+npm run typecheck      # Strict TypeScript check (tsc -b --noEmit)
+npm test -- --run      # Vitest unit, auth, guard, contrast, hex-scan & axe tests
+npm run build          # Production build to dist/
+```
+
+## Rules
+
+- **Tokens**: Hex colors belong exclusively in `src/styles/tokens.css` (charts read CSS variables at runtime).
+- **Storage**: Browser storage holds only `kestrel.theme` and `kestrel.sidebar` (`src/lib/storage.ts`).
+- **Proxy**: Leave `VITE_API_BASE_URL=` empty for same-origin `/api` proxying; never put secrets in `VITE_*` vars.

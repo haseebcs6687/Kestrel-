@@ -4,7 +4,7 @@
 
 Kestrel AI Control Center is an observability and operations dashboard for LLM-powered applications. It tracks usage, token consumption, cost, latency, errors, provider health, and operational alerts across AI systems, providing engineering teams with centralized visibility and control over their LLM integrations.
 
-**Status: in development — Milestone 10a**
+**Status: in development — Milestone 10b**
 
 ## Tech Stack
 
@@ -34,11 +34,27 @@ Kestrel AI Control Center is an observability and operations dashboard for LLM-p
 
 ## Implementation Status
 
-**Implemented**: Repository skeleton, documentation system, Docker Compose PostgreSQL 17 development environment, FastAPI backend skeleton with configuration, structured logging, request-ID middleware, database connection module, `/health` and `/health/ready` probes, database schema design, Alembic migrations (`0001`–`0004`), SQLAlchemy 2.0 `workspaces`, `users`, `refresh_tokens`, canonical `audit_logs`, `api_keys`, and `usage_events` models, Argon2id password hashing, JWT bearer token authentication, HttpOnly refresh token rotation with reuse detection, `/api/v1/auth/*` (including `/change-password`), user management module (`/api/v1/users*`) with workspace row lock concurrency protection, API key management (`/api/v1/api-keys*`), telemetry ingestion endpoint (`POST /api/v1/ingest/events`), usage event feed (`GET /api/v1/usage/events`), `/api/v1/audit-logs`, sanitized 422 validation errors omitting submitted inputs, Python client SDK (`sdk/python/` `kestrel-client`) with contract tests against the live backend, Vite + React + TypeScript frontend foundation (`frontend/`) with WCAG AA light/dark tokens, layout shell, base UI/chart components, dev-only `/design-system` page, and GitHub Actions CI workflow. Tested with 196 backend tests, 20 SDK tests, and 18 frontend Vitest tests.
+**Implemented**: Repository skeleton, documentation system, Docker Compose PostgreSQL 17 development environment, FastAPI backend skeleton with configuration, structured logging, request-ID middleware, database connection module, `/health` and `/health/ready` probes, database schema design, Alembic migrations (`0001`–`0004`), SQLAlchemy 2.0 `workspaces`, `users`, `refresh_tokens`, canonical `audit_logs`, `api_keys`, and `usage_events` models, Argon2id password hashing, JWT bearer token authentication, HttpOnly refresh token rotation with reuse detection, `/api/v1/auth/*` (including `/change-password`), user management module (`/api/v1/users*`) with workspace row lock concurrency protection, API key management (`/api/v1/api-keys*`), telemetry ingestion endpoint (`POST /api/v1/ingest/events`), usage event feed (`GET /api/v1/usage/events`), `/api/v1/audit-logs`, sanitized 422 validation errors omitting submitted inputs, Python client SDK (`sdk/python/` `kestrel-client`) with contract tests against the live backend, Vite + React + TypeScript frontend foundation (`frontend/`) with WCAG AA light/dark tokens, layout shell, base UI/chart components, dev-only `/design-system`, frontend authentication & session management (memory-only access tokens, HttpOnly cookie refresh with single-flight + Web Locks, `/login` & `/register`, route guards, topbar user menu), and GitHub Actions CI workflow. Tested with 196 backend tests, 20 SDK tests, and 35 frontend Vitest tests.
 
 ## Frontend
 
-The Kestrel SPA lives in [`frontend/`](frontend/README.md). Start locally with `cd frontend && npm run dev` (serves at `http://127.0.0.1:5173` and proxies `/api` to `http://127.0.0.1:8000`; dev-only design system showcase at `/design-system`).
+The Kestrel SPA lives in [`frontend/`](frontend/README.md). It implements memory-only JWT access tokens, `HttpOnly` refresh rotation with single-flight + Web Locks (`X-Kestrel-Client: web`), `/login` and `/register` pages, route guards, user menu, and dev-only `/design-system`.
+
+## Running the App
+
+Ensure Docker PostgreSQL is running (`docker compose up -d`) and migrations are applied (`cd backend && uv run alembic upgrade head`), then run both servers:
+
+```bash
+# Terminal 1 — FastAPI backend (127.0.0.1:8000)
+cd backend
+uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+
+# Terminal 2 — Vite dev server (127.0.0.1:5173, proxies /api to :8000)
+cd frontend
+npm run dev
+```
+
+Open `http://127.0.0.1:5173`.
 
 ## Python Client SDK
 
@@ -49,7 +65,7 @@ The `kestrel-client` SDK lives in [`sdk/python/`](sdk/python/README.md). It prov
 Every push to `main` and pull request triggers automated CI checks defined in [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
 1. **Backend (`backend`)**: Runs on Ubuntu with a real PostgreSQL 17 service container. Performs `uv run ruff check .`, `uv run ruff format --check .`, `uv run alembic upgrade head`, `uv run alembic check` (schema drift detection), and `uv run pytest -ra` (196 tests including SDK contract test).
 2. **SDK (`sdk`)**: Runs inside `sdk/python/` performing `uv sync --locked`, `uv run ruff check .`, `uv run ruff format --check .`, and `uv run pytest -ra` (20 tests).
-3. **Frontend (`frontend`)**: Runs inside `frontend/` (Node 24 from `.nvmrc`) performing `npm ci`, `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test -- --run` (18 tests), and `npm run build`.
+3. **Frontend (`frontend`)**: Runs inside `frontend/` (Node 24 from `.nvmrc`) performing `npm ci`, `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test -- --run` (35 tests), and `npm run build`.
 4. **Secret Scan (`secrets`)**: Full repository scan using the in-repo script `scripts/secret_scan.py` followed by `gitleaks/gitleaks-action@v3`.
 5. **Dependency Audit (`dependency-audit`)**: Exports locked dependencies and runs `pip-audit` via `uvx` (advisory, non-blocking).
 

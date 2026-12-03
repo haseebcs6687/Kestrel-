@@ -5,6 +5,26 @@ Each entry follows: Concept | Definition | Why it matters | How we used it | Arc
 
 ---
 
+## Learning Notes — Milestone 10b: Browser Auth, Single-Flight Refresh & Open-Redirect Defense
+
+- **Concepts Covered**: Token storage trade-offs (memory vs `localStorage` vs `HttpOnly` cookies; XSS vs CSRF), single-flight refresh & reuse detection under concurrency / `React.StrictMode` / multiple tabs, Web Locks API (`navigator.locks`), open-redirect defense (`safeNextPath`), identity-boundary query cache clearing (`queryClient.clear()`), and accessible form validation + error focus management.
+- **Architecture & Decisions**:
+  - *Memory + HttpOnly Cookie (ADR-040)*: Access JWT stays strictly in closure memory (never persisted -> immune to storage dumps; CSP limits XSS window), while `kestrel_refresh` stays `HttpOnly; SameSite=Strict` paired with custom header `X-Kestrel-Client: web` against CSRF.
+  - *Single-Flight & Web Locks*: Backend rotation revokes the entire token family if the same cookie rotates twice. Sharing one module-level `inflightRefresh` promise prevents concurrent 401s (or `React.StrictMode` double-mounts via shared bootstrap promise) from colliding; `navigator.locks` coordinates refreshes across browser tabs cleanly.
+  - *Guards, Cache & Form A11y (ADR-041)*: `safeNextPath` validates decoded redirect paths (`/` without `//`, `\`, `://`, control chars), `queryClient.clear()` wipes cached tenant data on login/logout, and forms preserve user email, wipe passwords on failure, and move focus to `role="alert"` (`tabIndex={-1}`).
+- **Interview Questions & Answers**:
+  1. *Q: Why store the access token in module memory and keep the refresh token in an `HttpOnly` cookie?*
+     A: `localStorage` leaks tokens to any injected script; `HttpOnly` keeps the long-lived refresh credential unreadable to JS while `SameSite=Strict` + custom header `X-Kestrel-Client` block cross-site CSRF.
+  2. *Q: Why would five simultaneous 401 responses without single-flight coordination break the user's session?*
+     A: Request #1 rotates cookie C1 -> C2, while #2 sends C1 again; backend reuse detection assumes token theft and revokes the entire session family.
+  3. *Q: How does `navigator.locks` help when two tabs refresh at the same time?*
+     A: It serializes `/auth/refresh` across tabs in the same origin so the second tab awaits completion cleanly rather than racing on a stale cookie.
+  4. *Q: Why clear the React Query cache on login and logout instead of letting keys expire?*
+     A: Stale cached responses from a previous user or workspace could briefly render before new queries resolve; clearing synchronously prevents cross-tenant UI leaks.
+- **Revision Summary**: Milestone 10b secures SPA authentication end-to-end with zero-persistence JWTs, concurrency-safe refresh, open-redirect guards, and verified accessibility.
+
+---
+
 ## Learning Notes — Milestone 10a: Frontend Foundation, Design System & Evidence Discipline
 
 - **Concepts Covered**: Design tokens (`tokens.css` CSS vars), shadcn/ui copy-in component model, SPA + single-origin `/api` proxy (ADR-026), automated WCAG AA contrast & hex-scan tests, accessible charts (`role="img"`, axes, status palette discipline), `localStorage` exception safety, external `theme-init.js` CSP compatibility (ADR-039), and raw evidence integrity in engineering reports.
