@@ -23,6 +23,10 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--card-foreground);
+  --color-accent: var(--muted);
+  --color-accent-foreground: var(--heading-foreground);
 
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);

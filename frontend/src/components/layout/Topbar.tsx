@@ -1,6 +1,8 @@
 import { Menu, PanelLeftClose, PanelLeftOpen, UserRound } from "lucide-react";
 import type { RefObject } from "react";
+import { useOptionalAuth } from "@/app/auth";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
+import { UserMenu } from "@/components/layout/UserMenu";
 import { Button } from "@/components/ui/button";
 
 interface TopbarProps {
@@ -18,6 +20,9 @@ export function Topbar({
   mobileOpen,
   mobileMenuButtonRef,
 }: TopbarProps) {
+  const auth = useOptionalAuth();
+  const isAuthenticated = auth?.status === "authenticated" && auth.user !== null;
+
   return (
     <header className="flex h-[70px] shrink-0 items-center justify-between border-b border-border bg-topbar px-4 text-topbar-foreground lg:px-6">
       <div className="flex items-center gap-2">
@@ -53,10 +58,14 @@ export function Topbar({
 
       <div className="flex items-center gap-3">
         <ThemeToggle />
-        <div className="flex items-center gap-2 rounded-md border border-border bg-muted px-3 py-1.5 text-xs font-medium text-muted-foreground">
-          <UserRound className="size-3.5 shrink-0" aria-hidden="true" />
-          <span>Not signed in</span>
-        </div>
+        {isAuthenticated ? (
+          <UserMenu />
+        ) : (
+          <div className="flex items-center gap-2 rounded-md border border-border bg-muted px-3 py-1.5 text-xs font-medium text-muted-foreground">
+            <UserRound className="size-3.5 shrink-0" aria-hidden="true" />
+            <span>Not signed in</span>
+          </div>
+        )}
       </div>
     </header>
   );
