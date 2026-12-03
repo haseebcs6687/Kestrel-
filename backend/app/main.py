@@ -19,7 +19,9 @@ from app.modules.auth.service import (
     SamePasswordError,
 )
 from app.modules.auth.sessions import InvalidRefreshToken, RefreshTokenReused
+from app.modules.ingest.router import router as ingest_router
 from app.modules.platform.router import router as platform_router
+from app.modules.usage.router import router as usage_router
 from app.modules.users.router import router as users_router
 from app.modules.users.service import LastAdminError, UserNotFound
 
@@ -136,6 +138,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth_router, prefix="/api/v1")
     app.include_router(users_router, prefix="/api/v1")
     app.include_router(api_keys_router, prefix="/api/v1")
+    app.include_router(ingest_router, prefix="/api/v1")
+    app.include_router(usage_router, prefix="/api/v1")
     app.include_router(audit_router, prefix="/api/v1")
 
     return app
