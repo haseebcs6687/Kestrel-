@@ -291,12 +291,13 @@ def test_api_key_active_limit_20_enforced_and_revoked_excluded(
 def test_api_key_db_constraints_and_foreign_keys(db_session: Session) -> None:
     """Verify unique key_hash, RESTRICT workspace delete, and SET NULL on user delete."""
     ws, user, _ = _setup_workspace_user(db_session, "fk_ak@example.com")
-    _, _, h = generate_api_key()
+    _, prefix1, h = generate_api_key()
+    _, prefix2, _ = generate_api_key()
 
     k1 = ApiKey(
         workspace_id=ws.id,
         name="Constraint Key 1",
-        key_prefix="kst_12345678",
+        key_prefix=prefix1,
         key_hash=h,
         created_by_user_id=user.id,
     )
@@ -307,7 +308,7 @@ def test_api_key_db_constraints_and_foreign_keys(db_session: Session) -> None:
     k2 = ApiKey(
         workspace_id=ws.id,
         name="Constraint Key 2",
-        key_prefix="kst_87654321",
+        key_prefix=prefix2,
         key_hash=h,
         created_by_user_id=user.id,
     )
