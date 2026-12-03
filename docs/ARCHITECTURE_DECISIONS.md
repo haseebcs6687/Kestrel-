@@ -321,3 +321,41 @@
   - Eliminates prompt/completion privacy leaks by construction at schema validation.
   - Concurrency-safe, lock-free duplicate suppression under client retries.
   - Clear separation between ingestion capture and asynchronous/future financial pricing computation.
+
+---
+
+## ADR-034: 422 validation responses omit the submitted input and ctx
+
+- **Status**: Accepted (2026-12-04)
+- **Context**: By default, FastAPI serializes Pydantic `ValidationError` payloads with `"input"`, `"ctx"`, and `"url"`. When rejecting forbidden fields (`prompt`, `messages`) or short passwords, echoing `"input"` leaks sensitive prompt text or raw credentials in HTTP error responses and client/proxy logs.
+- **Decision**: Register a global `RequestValidationError` exception handler in `app/main.py` that returns HTTP 422 with `{"detail": [{"type": ..., "loc": [...], "msg": ...}]}` and explicitly omits `"input"`, `"ctx"`, and `"url"`.
+- **Consequences**:
+  - Client callers and HTTP logs still observe actionable field paths (`loc`), error types (`type`), and diagnostic messages (`msg`).
+  - Zero risk of rejected passwords, secrets, or prompt text echoing back in validation errors.
+
+---
+
+## ADR-035: Python client SDK: fail-safe, non-blocking, bounded in-memory queue, retries reusing idempotency keys, never sends prompt or response content, local estimation labelled estimated, disables itself on 401
+
+- **Status**: Accepted (2026-12-04)
+- **Context**: Host LLM applications cannot suffer latency spikes, exceptions, or credential leaks when emitting observability telemetry. At the same time, client applications may experience transient network errors, process shutdowns, or accidental revocations of workspace API keys.
+- **Decision**: Implement `kestrel-client` (`sdk/python/`) with strict behavioral invariants:
+  1. Never raise telemetry exceptions into the host application and never block `track()`/`record()` (uses a bounded `queue.Queue` dropping newest when saturated, dispatched by a daemon background thread).
+  2. Retry network failures, 429, and 5xx with exponential backoff + jitter while reusing the per-event UUID4 `idempotency_key`; stop retrying and disable further sends on HTTP 401 after emitting a single warning.
+  3. Never store or send prompt or completion text; local estimation (`max(1, len(text)//4)`) computes integers immediately and labels `token_source="estimated"`.
+  4. Flush on `close()` and via a single per-client `atexit` hook (5s budget), accounting un-drained items cleanly on close timeout.
+- **Consequences**:
+  - Host application latency and availability remain isolated from Kestrel availability.
+  - Bounded memory consumption guarantees no OOM under sustained backend downtime.
+  - In-memory buffering trades guaranteed at-least-once delivery on hard crash (`SIGKILL`) for zero host impact.
+
+---
+
+## ADR-036: The SDK lives in the monorepo and the backend's contract test installs it as a path dependency so client and server cannot drift
+
+- **Status**: Accepted (2026-12-04)
+- **Context**: Keeping the SDK in a separate repository or testing only against hand-written HTTP mocks risks silent schema divergence between `IngestEventRequest` on the backend and payload construction in `kestrel-client`.
+- **Decision**: Host `kestrel-client` as an independent `uv` project inside `sdk/python/` (runtime dependency `httpx` only, zero backend imports) and wire `backend/pyproject.toml` (`[tool.uv.sources] kestrel-client = { path = "../sdk/python", editable = true }`) in the `dev` dependency group so `backend/tests/test_sdk_contract.py` executes the real SDK against the real FastAPI + PostgreSQL backend on every test run and CI push.
+- **Consequences**:
+  - Breaking payload contract changes fail CI immediately before reaching `main`.
+  - Clean separation of runtime dependencies is preserved while maintaining zero-drift verification.

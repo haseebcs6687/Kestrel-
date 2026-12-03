@@ -5,6 +5,27 @@ Each entry follows: Concept | Definition | Why it matters | How we used it | Arc
 
 ---
 
+## Learning Notes — Milestone 9a: Fail-Safe Telemetry SDK & Contract Testing
+
+- **Concepts Covered**: SDK design, fail-safe non-blocking telemetry, bounded queues & background threads, retry with backoff/jitter & idempotency keys, privacy-preserving estimation, contract tests, and non-echoing 422 handlers.
+- **Definitions & Architecture**:
+  - *SDK & Fail-Safe Telemetry (ADR-035)*: Client libraries wrap raw HTTP APIs with ergonomic helpers (`track()`, `from_env()`). Telemetry failures, slow networks, or revoked keys must NEVER raise into or slow down the host application.
+  - *Non-Blocking Queues & Retries*: `put_nowait()` into a bounded queue drops newest when saturated; a daemon worker retries transient errors (5xx/429/network) with exponential backoff + jitter reusing the event's UUID `idempotency_key` so retries never double-count.
+  - *Privacy & Non-Echoing 422 Errors (ADR-034)*: Prompt/completion strings are converted immediately into local `len//4` counts and discarded. FastAPI's default 422 body echoes `"input"` (leaking rejected prompts/passwords); stripping `"input"`, `"ctx"`, and `"url"` preserves debugging (`loc`, `msg`) without echoing secrets.
+  - *Monorepo Contract Tests (ADR-036)*: Installing `sdk/python` as a local editable path dependency of `backend` tests real SDK payloads against the real FastAPI + PostgreSQL backend on every commit, catching schema drift instantly.
+- **Interview Questions & Answers**:
+  1. *Q: Why must an observability SDK use a bounded queue that drops events instead of retrying synchronously on the caller's thread?*
+     A: Synchronous retries or unbounded queues turn a telemetry outage into host application latency spikes, thread exhaustion, or OOM crashes. Host app availability always outranks telemetry completeness.
+  2. *Q: How do retries and idempotency keys work together safely?*
+     A: Generating one `idempotency_key` per event at enqueue time and reusing it across retries lets the server's `ON CONFLICT DO NOTHING` deduplicate timed-out requests that actually succeeded server-side.
+  3. *Q: Why did we override FastAPI's default 422 handler to strip `input` and `ctx`?*
+     A: Pydantic echoes offending field values under `"input"`. If a client mistakenly sends a prompt or short password, echoing it leaks sensitive data in HTTP responses and downstream access logs.
+  4. *Q: What value does a path-dependency contract test provide over unit tests using `MockTransport`?*
+     A: `MockTransport` tests against the SDK author's assumptions; running the real SDK against the real backend validates serialization, headers, status codes, and field names end-to-end.
+- **Revision Summary**: Milestone 9a delivers `kestrel-client` with bounded non-blocking dispatch, strict privacy isolation, non-echoing 422 validation, and automated contract verification.
+
+---
+
 ## Learning Notes — Milestone 8: API Keys, Idempotency & Telemetry Ingestion
 
 - **Concepts Covered**: API key hashing vs encryption, shown-once prefixes, `ON CONFLICT DO NOTHING` idempotency, partial unique indexes, strict untrusted input validation (`extra="forbid"`), credential-derived tenancy, and PostgreSQL transaction `now()`.

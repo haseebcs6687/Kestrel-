@@ -50,3 +50,6 @@ curl.exe -X POST https://<KESTREL_HOST>/api/v1/ingest/events ^
 ## Privacy & Trust Model (ADR-008)
 - **Zero Prompt/Response Storage**: `prompt`, `response`, `messages`, `content`, or unknown fields trigger immediate `422` rejection; nothing is written to disk.
 - **Untrusted Client Telemetry**: Token counts, latency, and `occurred_at` are client-reported and untrusted. Pricing/cost fields remain `NULL` (`cost_basis = "none"`) at ingestion until server-side pricing is applied.
+
+## Client SDK
+Python applications should prefer the official non-blocking, fail-safe `kestrel-client` SDK rather than calling `/api/v1/ingest/events` directly; see [`sdk/python/README.md`](../sdk/python/README.md).

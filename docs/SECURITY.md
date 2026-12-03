@@ -103,6 +103,7 @@ Kestrel uses a shared-database, shared-schema multi-tenancy model isolated at th
 - **Revocation & Quota**: Workspace admins can idempotently revoke keys (`POST /api/v1/api-keys/{key_id}/revoke`). Active keys are capped at 20 per workspace under an exclusive workspace lock; revoked keys do not count toward the limit.
 - **`last_used_at` Throttling**: Valid ingestion updates `last_used_at` via conditional SQL at most once per minute inside the request transaction to avoid write amplification on hot ingestion paths.
 - **Strict Plane Separation**: API keys (`X-API-Key` header) authenticate **only** `POST /api/v1/ingest/events` and derive the target `workspace_id` from the database key record. JWT user endpoints reject API keys, and the ingest endpoint rejects JWTs. All failed API-key authentications emit safe reason codes only and return an identical `401 Invalid API key`.
+- **Client SDK Security & Delivery Model (ADR-035)**: `kestrel-client` emits a single warning (`API key would be sent unencrypted`) if plain `http://` targets a non-localhost host, masks keys in `repr()`/`str()` and logs, never sends or retains prompt text, and cannot guarantee delivery on process crash (`SIGKILL`) or sustained backend outage due to bounded in-memory queueing.
 
 ---
 
@@ -118,7 +119,7 @@ Kestrel uses a shared-database, shared-schema multi-tenancy model isolated at th
 
 ## 7. Input Validation & Mass-Assignment Protection
 
-- **Pydantic Validation**: All request models use Pydantic v2 schemas with `ConfigDict(extra="forbid")`.
+- **Pydantic Validation & Non-Echoing 422 Errors (ADR-034)**: All request models use Pydantic v2 schemas with `ConfigDict(extra="forbid")`. A global `RequestValidationError` handler returns only `type`, `loc`, and `msg`, omitting `"input"`, `"ctx"`, and `"url"` so rejected prompt text or short passwords are never echoed back.
 - **Mass Assignment Defense**: In `RegisterRequest` and user management schemas, attempting to submit unauthorized fields (`role`, `is_active`, `workspace_id`) triggers an immediate HTTP 422 error.
 - **Email Normalization**: Emails are stripped and converted to lowercase before database persistence; enforced at the PostgreSQL layer by `CHECK (email = lower(email))`.
 
@@ -150,6 +151,8 @@ Kestrel uses a shared-database, shared-schema multi-tenancy model isolated at th
 | **Audit Logs** | **Resolved** (Milestone 5b, 7) | Canonical `audit_logs` (migration 0003), 64-char request-ID, recursive sanitization | Milestone 5b / 7 |
 | **User Management & RBAC** | **Resolved** (Milestone 7) | Admin CRUD, workspace row lock on last admin, 404 tenant isolation (ADR-030/031) | Milestone 7 |
 | **API Keys & Ingest Privacy** | **Resolved** (Milestone 8) | `kst_` SHA-256 keys, shown once, `extra="forbid"` rejects prompt/response fields (ADR-032/033) | Milestone 8 |
+| **422 Validation Echo** | **Resolved** (Milestone 9a) | Global `RequestValidationError` handler strips `"input"`, `"ctx"`, `"url"` (ADR-034) | Milestone 9a |
+| **SDK Delivery Guarantee** | Accepted trade-off; in-memory bounded queue (`queue_size=1000`) drops newest when full and loses buffered events on crash/SIGKILL | Fail-safe design prioritizes host application availability over telemetry durability (ADR-035) | Milestone 9a |
 | **Secret Scanning** | **Resolved** (Milestone 6) | In-repo `scripts/secret_scan.py` pre-push gate + Gitleaks action in CI (ADR-029) | Milestone 6 |
 | **Dependency Vulnerability Scanning** | **Resolved (Advisory in CI)** (Milestone 6) | `uv export` + `uvx pip-audit` advisory job in GitHub Actions CI (ADR-029) | Milestone 6 |
 | **CORS** | Restrictive default (same-origin) | Configured explicitly when frontend origin is scaffolded | Milestone 15/16 |

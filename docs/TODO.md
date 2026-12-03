@@ -11,6 +11,7 @@
 - [x] **Milestone 6**: GitHub Actions CI for backend (PostgreSQL 17 service container, uv sync, linting, migration drift check, pytest suite, in-repo secret scanner script with tests, Gitleaks, and advisory dependency vulnerability auditing).
 - [x] **Milestone 7**: User management & lifecycle: admin user creation, read, update, workspace row lock concurrency protection on last active admin, admin password reset, self-service password change, and session revocation.
 - [x] **Milestone 8**: API keys & telemetry ingestion: `api_keys` and `usage_events` (migration `0004`), `kst_` SHA-256 keys, `X-API-Key` auth, `POST /api/v1/ingest/events` with idempotency, and `GET /api/v1/usage/events`.
+- [x] **Milestone 9a**: Standalone Python client SDK (`sdk/python/` `kestrel-client`), non-echoing 422 handler, backend contract test, local gitleaks quality gate, and SDK CI job.
 
 ## Remaining Planning Tasks
 - [x] **Database Schema & ERD**: Detailed entity-relationship model covering all 12 tables, constraints, indexes, and Mermaid ERD in `docs/DATABASE_SCHEMA.md`.

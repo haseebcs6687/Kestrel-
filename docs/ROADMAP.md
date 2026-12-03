@@ -24,7 +24,8 @@ Kestrel AI Control Center is built according to a layered, defense-in-depth arch
 | **M6** | GitHub Actions CI for Backend | GitHub Actions CI workflow (PostgreSQL 17 service, uv sync, lint, migrations, pytest), dual-layer secret scanning, and advisory pip-audit. | **Complete** |
 | **M7** | User Management & Lifecycle | Admin user provisioning, role/active updates, workspace row lock on last active admin, admin password reset, self-service password change, and session revocation. | **Complete** |
 | **M8** | API Keys & Telemetry Ingestion | `api_keys` model with SHA-256 hashes, prefix display, `POST /api/v1/ingest/events` with idempotency, and `GET /api/v1/usage/events` feed. | **Complete** |
-| **M9** | Thin Python Client SDK | Asynchronous and synchronous Python telemetry wrapper library with local queueing and batch flush. | Pending |
+| **M9a** | Python Client SDK (`kestrel-client`) | Independent `sdk/python/` package with non-blocking bounded queue, retries, extractors, estimator, contract tests, and CI job. | **Complete** |
+| **M9b** | Instrument Author's RAG App | Integrate `kestrel-client` into the author's RAG app (requires the RAG app folder path and LLM client library it uses). | Pending |
 | **M10** | Provider Connections & Probes | `provider_connections` table, Fernet credential encryption, automated provider health checks, and latency probes. | Pending |
 | **M11** | Model Pricing & Cost Engine | `model_prices` table with versioned rate cards; automated token calculation and USD cost accounting on ingestion. | Pending |
 | **M12** | Usage Analytics & Rollups | `usage_hourly` pre-aggregated summaries, time-series rollups, spend velocity, and percentile latency queries. | Pending |

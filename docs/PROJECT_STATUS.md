@@ -14,7 +14,8 @@
 | **M6** | GitHub Actions CI for backend (PostgreSQL 17, uv, secrets, tests) | **Complete** | Completed & verified (Tag: `m6-ci`) |
 | **M7** | User management, password resets, last-admin lock & session revocation | **Complete** | Completed & verified (Tag: `m7-user-management`) |
 | **M8** | API keys, telemetry ingestion (`POST /ingest/events`), and usage feed | **Complete** | Completed & verified (Tag: `m8-api-keys-ingest`) |
-| **M9** | Thin Python telemetry client wrapper SDK & RAG app instrumentation | Pending | Next |
+| **M9a**| Python client telemetry SDK (`kestrel-client`), contract tests & CI | **Complete** | Completed & verified (Tag: `m9a-python-sdk`) |
+| **M9b**| Instrument author's RAG app (needs RAG app folder & LLM client) | Pending | Next |
 | **M10**| Provider connections, health monitoring & latency probes | Pending | Upcoming |
 | **M11**| Model pricing rate cards & real-time cost calculation | Pending | Upcoming |
 | **M12**| Hourly pre-aggregated usage analytics & cost rollups | Pending | Upcoming |
@@ -30,7 +31,7 @@
 
 ## Current Implementation State
 
-- **Implemented**: Backend skeleton, `/health` (liveness), `/health/ready` (readiness with database probe), Pydantic Settings configuration, Structlog logging, Request-ID middleware, complete database schema design (`docs/DATABASE_SCHEMA.md` with 12 tables and ERD), Alembic migration framework (`0001`–`0004`), SQLAlchemy 2.0 `workspaces`, `users`, `refresh_tokens`, canonical `audit_logs`, `api_keys`, and `usage_events` models, Argon2id password hashing, JWT bearer token authentication, HttpOnly refresh token cookies with rotation and reuse detection, `/api/v1/auth/*`, user management (`/api/v1/users*`) with workspace row locks, API key management (`/api/v1/api-keys*`), telemetry ingestion (`POST /api/v1/ingest/events` with `X-API-Key` auth and idempotency), usage feed (`GET /api/v1/usage/events`), `/api/v1/audit-logs`, and GitHub Actions CI workflow.
+- **Implemented**: Backend skeleton, `/health` (liveness), `/health/ready` (readiness with database probe), Pydantic Settings configuration, Structlog logging, Request-ID middleware, complete database schema design (`docs/DATABASE_SCHEMA.md` with 12 tables and ERD), Alembic migration framework (`0001`–`0004`), SQLAlchemy 2.0 `workspaces`, `users`, `refresh_tokens`, canonical `audit_logs`, `api_keys`, and `usage_events` models, Argon2id password hashing, JWT bearer token authentication, HttpOnly refresh token cookies with rotation and reuse detection, `/api/v1/auth/*`, user management (`/api/v1/users*`) with workspace row locks, API key management (`/api/v1/api-keys*`), telemetry ingestion (`POST /api/v1/ingest/events`), usage feed (`GET /api/v1/usage/events`), `/api/v1/audit-logs`, non-echoing 422 validation errors (ADR-034), standalone Python SDK (`sdk/python/` `kestrel-client`) with extractors/estimator/bounded retries, and GitHub Actions CI workflow (including SDK job).
 - **Mocked**: None.
-- **Tested**: 193 automated unit and integration tests passing on real PostgreSQL (100% pass rate); secret scanner script tests passing; complete Alembic migration lifecycle and schema drift checks verified locally and in CI.
+- **Tested**: 196 backend tests (including live SDK contract test) passing on real PostgreSQL and 20 SDK unit tests passing with `httpx.MockTransport` (100% pass rate); local and CI `gitleaks` and `secret_scan.py` passing.
 - **Deployed**: None.

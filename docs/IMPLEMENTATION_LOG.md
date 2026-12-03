@@ -1,5 +1,24 @@
 # Implementation Log — Kestrel AI Control Center
 
+## 2026-12-04 — Milestone 9a: Python Client SDK (`kestrel-client`) & 422 Sanitization
+
+### Objectives
+- Part 0 — Milestone 8 Follow-Ups:
+  - Verified `.gitleaksignore` contains strictly the two scoped historical commit `041936d` fingerprints and added local `ghcr.io/gitleaks/gitleaks:latest` scan to pre-push quality gate.
+  - Added global `RequestValidationError` exception handler in `app/main.py` stripping `"input"`, `"ctx"`, and `"url"` from HTTP 422 responses (ADR-034) with failing-then-passing tests in `backend/tests/test_validation_sanitization.py`.
+- SDK Implementation (`sdk/python/` `kestrel-client` v0.1.0):
+  - Independent `uv` package (`requires-python >= 3.10`, runtime dep `httpx` only, zero backend imports).
+  - Implemented `KestrelClient`, `Call`, `track()`, `record()`, `flush()`, `close()`, `stats()`, `from_env()`, per-client `atexit` hook, key masking, plain-HTTP remote warning, and disabled mode.
+  - Implemented bounded background `Transport` with retries on network errors/429/5xx reusing `idempotency_key`, 401 disablement, rate-limited sanitized 422 warnings, and clean pending-event accounting on interrupted `close()`.
+  - Implemented normalization (`_validation.py`) and duck-typed provider usage extractors (`usage_from_openai`, `usage_from_ollama`, `usage_from_gemini`, `estimate_tokens`).
+- Tests, Contract Verification & CI:
+  - 20 SDK unit tests in `sdk/python/tests/` (config, tracking, extractors, non-blocking, bounded queue, retries, masking).
+  - Wired `kestrel-client` as editable dev dependency in `backend/pyproject.toml` and added `backend/tests/test_sdk_contract.py` against real FastAPI + PostgreSQL (total 196 backend tests).
+  - Added `SDK: lint and tests` job to `.github/workflows/ci.yml` validated with `actionlint`.
+  - Executed live E2E verification and server-stopped / wrong-key failure drills against running uvicorn, confirming 0 dev DB rows and 0 leaks.
+
+---
+
 ## 2026-12-03 — Milestone 8: API Keys & Telemetry Ingestion API
 
 ### Objectives

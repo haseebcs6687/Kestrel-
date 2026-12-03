@@ -4,7 +4,7 @@
 
 Kestrel AI Control Center is an observability and operations dashboard for LLM-powered applications. It tracks usage, token consumption, cost, latency, errors, provider health, and operational alerts across AI systems, providing engineering teams with centralized visibility and control over their LLM integrations.
 
-**Status: in development — Milestone 8**
+**Status: in development — Milestone 9a**
 
 ## Tech Stack
 
@@ -33,14 +33,19 @@ Kestrel AI Control Center is an observability and operations dashboard for LLM-p
 
 ## Implementation Status
 
-**Implemented**: Repository skeleton, documentation system, Docker Compose PostgreSQL 17 development environment, FastAPI backend skeleton with configuration, structured logging, request-ID middleware, database connection module, `/health` and `/health/ready` probes, database schema design, Alembic migrations (`0001`–`0004`), SQLAlchemy 2.0 `workspaces`, `users`, `refresh_tokens`, canonical `audit_logs`, `api_keys`, and `usage_events` models, Argon2id password hashing, JWT bearer token authentication, HttpOnly refresh token rotation with reuse detection, `/api/v1/auth/*` (including `/change-password`), user management module (`/api/v1/users*`) with workspace row lock concurrency protection, API key management (`/api/v1/api-keys*` with `kst_` keys, SHA-256 at rest, 20-key active quota), telemetry ingestion endpoint (`POST /api/v1/ingest/events` with `X-API-Key` auth, strict `extra="forbid"` privacy validation, and `ON CONFLICT DO NOTHING` idempotency), usage event feed (`GET /api/v1/usage/events`), `/api/v1/audit-logs`, and GitHub Actions CI workflow. Tested with 193 automated unit and integration tests running against PostgreSQL.
+**Implemented**: Repository skeleton, documentation system, Docker Compose PostgreSQL 17 development environment, FastAPI backend skeleton with configuration, structured logging, request-ID middleware, database connection module, `/health` and `/health/ready` probes, database schema design, Alembic migrations (`0001`–`0004`), SQLAlchemy 2.0 `workspaces`, `users`, `refresh_tokens`, canonical `audit_logs`, `api_keys`, and `usage_events` models, Argon2id password hashing, JWT bearer token authentication, HttpOnly refresh token rotation with reuse detection, `/api/v1/auth/*` (including `/change-password`), user management module (`/api/v1/users*`) with workspace row lock concurrency protection, API key management (`/api/v1/api-keys*`), telemetry ingestion endpoint (`POST /api/v1/ingest/events`), usage event feed (`GET /api/v1/usage/events`), `/api/v1/audit-logs`, sanitized 422 validation errors omitting submitted inputs, Python client SDK (`sdk/python/` `kestrel-client`) with contract tests against the live backend, and GitHub Actions CI workflow. Tested with 196 backend tests (including contract test) and 20 SDK tests.
+
+## Python Client SDK
+
+The `kestrel-client` SDK lives in [`sdk/python/`](sdk/python/README.md). It provides fail-safe, non-blocking context tracking (`track()`), manual recording (`record()`), provider response usage extractors, bounded background queueing with idempotent retries, and zero prompt/response transmission.
 
 ## Continuous Integration
 
 Every push to `main` and pull request triggers automated CI checks defined in [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
-1. **Backend (`backend`)**: Runs on Ubuntu with a real PostgreSQL 17 service container. Performs `uv run ruff check .`, `uv run ruff format --check .`, `uv run alembic upgrade head`, `uv run alembic check` (schema drift detection), and `uv run pytest -ra` (193 tests).
-2. **Secret Scan (`secrets`)**: Full repository scan using the in-repo script `scripts/secret_scan.py` followed by `gitleaks/gitleaks-action@v3`.
-3. **Dependency Audit (`dependency-audit`)**: Exports locked dependencies and runs `pip-audit` via `uvx` (advisory, non-blocking).
+1. **Backend (`backend`)**: Runs on Ubuntu with a real PostgreSQL 17 service container. Performs `uv run ruff check .`, `uv run ruff format --check .`, `uv run alembic upgrade head`, `uv run alembic check` (schema drift detection), and `uv run pytest -ra` (196 tests including SDK contract test).
+2. **SDK (`sdk`)**: Runs inside `sdk/python/` performing `uv sync --locked`, `uv run ruff check .`, `uv run ruff format --check .`, and `uv run pytest -ra` (20 tests).
+3. **Secret Scan (`secrets`)**: Full repository scan using the in-repo script `scripts/secret_scan.py` followed by `gitleaks/gitleaks-action@v3`.
+4. **Dependency Audit (`dependency-audit`)**: Exports locked dependencies and runs `pip-audit` via `uvx` (advisory, non-blocking).
 
 ### Running Pre-Push Checks Locally
 Run the exact quality gate locally before committing or pushing:
