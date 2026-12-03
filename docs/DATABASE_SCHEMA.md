@@ -57,11 +57,11 @@ erDiagram
 | `workspaces` | Multi-tenant organizational units with budget & retention rules | UUID (`gen_random_uuid()`) | **Implemented (Migration 0001)** |
 | `users` | User credentials and role-based permissions | UUID (`gen_random_uuid()`) | **Implemented (Migration 0001)** |
 | `refresh_tokens` | DB-backed opaque refresh token hashes with rotation & reuse detection | UUID (`gen_random_uuid()`) | **Implemented (Migration 0002)** |
-| `api_keys` | Hashed ingestion credentials for external app telemetry | UUID (`gen_random_uuid()`) | Planned (Ingest Milestone) |
+| `api_keys` | Hashed ingestion credentials for external app telemetry | UUID (`gen_random_uuid()`) | **Implemented (Migration 0004)** |
 | `provider_connections` | Encrypted upstream LLM provider API credentials | UUID (`gen_random_uuid()`) | Planned (Providers Milestone) |
 | `provider_health_checks` | Scheduled upstream provider latency and status history | BIGINT IDENTITY | Planned (Providers Milestone) |
 | `model_prices` | Versioned model rate cards for input/output tokens | UUID (`gen_random_uuid()`) | Planned (Pricing Milestone) |
-| `usage_events` | Granular client-reported LLM telemetry events | BIGINT IDENTITY | Planned (Ingest Milestone) |
+| `usage_events` | Granular client-reported LLM telemetry events | BIGINT IDENTITY | **Implemented (Migration 0004)** |
 | `usage_hourly` | Hourly pre-aggregated token, cost, and request summaries | Composite PK | Planned (Analytics Milestone) |
 | `alert_rules` | Threshold conditions for latency, spend, and errors | UUID (`gen_random_uuid()`) | Planned (Alerts Milestone) |
 | `alerts` | Deduplicated firing and resolved incident lifecycle | UUID (`gen_random_uuid()`) | Planned (Alerts Milestone) |
@@ -102,14 +102,14 @@ Workspace-scoped API keys for telemetry ingestion.
 - `id`: `UUID PRIMARY KEY DEFAULT gen_random_uuid()`
 - `workspace_id`: `UUID NOT NULL REFERENCES workspaces(id) ON DELETE RESTRICT`
 - `name`: `VARCHAR(120) NOT NULL`
-- `key_prefix`: `VARCHAR(12) NOT NULL` (display only, e.g. `kst_live_`)
+- `key_prefix`: `VARCHAR(12) NOT NULL` (display only, e.g. `kst_<8chars>`)
 - `key_hash`: `CHAR(64) NOT NULL UNIQUE` (SHA-256 hex digest of client secret)
 - `created_by_user_id`: `UUID NULL REFERENCES users(id) ON DELETE SET NULL`
 - `created_at`: `TIMESTAMPTZ NOT NULL DEFAULT now()`
 - `last_used_at`: `TIMESTAMPTZ NULL`
 - `revoked_at`: `TIMESTAMPTZ NULL`
 - **Indexes**: `ix_api_keys_workspace_id` on `(workspace_id)`
-- **Status**: Planned
+- **Status**: Implemented (`0004`)
 
 ### 4. `provider_connections`
 Credentials for upstream providers (Groq, Gemini, Ollama) encrypted at rest.
@@ -183,7 +183,10 @@ High-volume append-only LLM invocation telemetry events.
   - `(workspace_id, model, occurred_at DESC)`
   - `(workspace_id, app_name, occurred_at DESC)`
   - Partial Unique: `UNIQUE (workspace_id, idempotency_key) WHERE idempotency_key IS NOT NULL`
-- **Status**: Planned
+- **Accepted Deviation & Notes (Milestone 8)**:
+  - `provider_connection_id` is omitted in Migration `0004` because `provider_connections` does not exist yet; it will be added via forward migration in Milestone 13.
+  - `input_price_per_1m_usd`, `output_price_per_1m_usd`, and `estimated_cost_usd` remain `NULL` (`cost_basis = 'none'`) during ingestion until model pricing rate cards exist; Milestone 11 will backfill historical events using the effective price at `occurred_at`.
+- **Status**: Implemented (`0004`)
 
 ### 8. `usage_hourly`
 Additive hourly aggregation rollups.

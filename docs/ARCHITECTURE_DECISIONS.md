@@ -289,3 +289,35 @@
   - Prevents attackers with existing refresh tokens from continuing to rotate sessions after a legitimate password reset or change.
   - Clean separation in frontend HTTP interceptors between expired auth tokens (401) and failed form validation/wrong current password (400).
   - Short-lived JWTs (15 min) expire naturally and cannot be renewed once refresh tokens are revoked.
+
+---
+
+## ADR-032: API keys: kst_ prefix plus 256-bit random value, SHA-256 at rest, shown once, X-API-Key header, workspace derived from the key
+
+- **Status**: Accepted (2026-12-03)
+- **Context**: External client applications need non-interactive machine credentials to push LLM usage telemetry without handling user passwords or refreshing short-lived JWT cookies. Storing plaintext keys or reversible encryption keys exposes ingestion access if database backups leak.
+- **Decision**:
+  1. Generate API keys using `secrets.token_urlsafe(32)` (256-bit entropy) prefixed with `kst_`. Display only the first 12 characters (`key_prefix`) in lists and logs; return the full secret key strictly once at creation with `Cache-Control: no-store`.
+  2. Persist only the unsalted SHA-256 hex digest (`key_hash CHAR(64) UNIQUE`) in `api_keys` (ADR-019).
+  3. Authenticate ingestion strictly via the `X-API-Key` header. Reject missing, malformed (non-`kst_` prefix or > 128 chars), unknown, or revoked keys identically with HTTP 401 (`WWW-Authenticate: ApiKey`), emitting only safe reason codes in logs.
+  4. Derive `workspace_id` exclusively from the validated key record. Throttle `last_used_at` updates to at most once per minute inside the request transaction. Enforce a maximum of 20 active keys per workspace under a workspace row lock.
+  5. API keys authorize telemetry ingestion only; JWT routes reject API keys and ingest routes reject JWTs.
+- **Consequences**:
+  - Fast constant-cost hash lookup on ingestion without Argon2 CPU latency.
+  - Machine and human authentication planes remain strictly isolated.
+
+---
+
+## ADR-033: Ingest contract: strict schema (extra=forbid, no prompt or response fields), idempotency through a partial unique index plus ON CONFLICT DO NOTHING (first write wins), bounded client timestamps, cost fields NULL until pricing exists
+
+- **Status**: Accepted (2026-12-03)
+- **Context**: Client applications sending telemetry across unreliable networks may retry requests, submit accidentally sensitive prompt/completion payloads, or emit skewed timestamps. Ingestion must remain privacy-preserving, resilient to retries, and safe against write-amplifying race conditions.
+- **Decision**:
+  1. Enforce `ConfigDict(extra="forbid")` on `IngestEventRequest`, rejecting any request carrying unknown fields (`prompt`, `response`, `messages`, `workspace_id`) with HTTP 422 before persistence (ADR-008).
+  2. Require timezone-aware `occurred_at` bounded within 30 days in the past and 5 minutes in the future; compute `total_tokens = input_tokens + output_tokens` server-side while verifying optional matching client totals.
+  3. Implement idempotency via a partial unique index `UNIQUE (workspace_id, idempotency_key) WHERE idempotency_key IS NOT NULL` paired with PostgreSQL `INSERT ... ON CONFLICT DO NOTHING ... RETURNING id` (first write wins: `201 created` vs `200 duplicate`).
+  4. Leave price and cost columns `NULL` with `cost_basis = 'none'` at ingestion until the pricing rate card engine (Milestone 11) is implemented.
+- **Consequences**:
+  - Eliminates prompt/completion privacy leaks by construction at schema validation.
+  - Concurrency-safe, lock-free duplicate suppression under client retries.
+  - Clear separation between ingestion capture and asynchronous/future financial pricing computation.

@@ -12,19 +12,20 @@
   - Milestone 5b: Corrective rebuild of `audit_logs` via migration 0003, request-ID 64-character fix, model and repository updates, and full constraint test coverage (Tag: `m5b-schema-fix`).
   - Milestone 6: GitHub Actions CI for backend: PostgreSQL 17 service container, uv sync, lint, migration drift check, pytest test suite, dual-layer secret scanning (in-repo script + Gitleaks), and advisory dependency vulnerability auditing (Tag: `m6-ci`).
   - Milestone 7: User management: admin user creation, read, update, workspace row lock concurrency protection on last active admin, admin password reset, self-service password change, and session revocation (Tag: `m7-user-management`).
-- **Current Milestone**: Milestone 7 complete; preparing Milestone 8.
+  - Milestone 8: API keys and telemetry ingestion: `api_keys` and `usage_events` tables (migration `0004`), `kst_` keys hashed via SHA-256, `X-API-Key` auth, strict `POST /api/v1/ingest/events` with `ON CONFLICT DO NOTHING` idempotency, and `GET /api/v1/usage/events` feed (Tag: `m8-api-keys-ingest`).
+- **Current Milestone**: Milestone 8 complete; preparing Milestone 9.
 - **Known Bugs**: None.
-- **Next Action**: Milestone 8 (API keys and telemetry ingestion endpoint `POST /api/v1/ingest/events`).
+- **Next Action**: Milestone 9 (Build the thin Python telemetry client wrapper SDK and instrument the author's RAG app — note: the author must provide the RAG app folder path and the LLM client library it uses).
 
 ## Development Workflow
 - **Direct-to-Main**: Development proceeds directly on branch `main` using Conventional Commits. No feature branch overhead or pull request delays for solo implementation.
-- **Milestone Tags**: Each completed milestone is tagged on `main` (e.g. `m1-docker-postgres`, `m2-backend-skeleton`, `m5-sessions-audit`, `m6-ci`, `m7-user-management`) to provide immutable rollback points.
+- **Milestone Tags**: Each completed milestone is tagged on `main` (e.g. `m1-docker-postgres`, `m5-sessions-audit`, `m6-ci`, `m7-user-management`, `m8-api-keys-ingest`) to provide immutable rollback points.
 - **Pre-Push Quality Gate**: Before pushing to `main`, six automated checks must pass:
   1. `uv run ruff check .` (from `backend/`)
   2. `uv run ruff format --check .` (from `backend/`)
   3. `uv run alembic upgrade head` (from `backend/`)
   4. `uv run alembic check` (zero schema drift, from `backend/`)
-  5. `uv run pytest -ra` (against real PostgreSQL container, 137 tests passing, from `backend/`)
+  5. `uv run pytest -ra` (against real PostgreSQL container, 193 tests passing, from `backend/`)
   6. `python scripts/secret_scan.py` (from repo root, scanning tracked files and forbidden `.env*` files)
 
 ## Architecture & Technology Summary

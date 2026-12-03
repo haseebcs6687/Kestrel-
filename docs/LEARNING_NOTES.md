@@ -5,6 +5,27 @@ Each entry follows: Concept | Definition | Why it matters | How we used it | Arc
 
 ---
 
+## Learning Notes — Milestone 8: API Keys, Idempotency & Telemetry Ingestion
+
+- **Concepts Covered**: API key hashing vs encryption, shown-once prefixes, `ON CONFLICT DO NOTHING` idempotency, partial unique indexes, strict untrusted input validation (`extra="forbid"`), credential-derived tenancy, and PostgreSQL transaction `now()`.
+- **Definitions & Architecture**:
+  - *Hash vs Encrypt (ADR-019, ADR-032)*: API keys are high-entropy (`256-bit`) machine tokens stored as fast unsalted SHA-256 hashes (not reversible encryption, preventing DB snapshot abuse). The full `kst_` key is shown once at creation; lists expose only `key_prefix` (12 chars).
+  - *Partial Unique Indexes & `ON CONFLICT`*: `UNIQUE (workspace_id, idempotency_key) WHERE idempotency_key IS NOT NULL` enforces idempotency only when keys exist while allowing unlimited NULL-key events. `INSERT ... ON CONFLICT DO NOTHING ... RETURNING id` prevents duplicate races atomically (`201 created` vs `200 duplicate`).
+  - *Untrusted Input & Tenancy*: `extra="forbid"` rejects leaked prompts (`422`); bounds reject skewed clocks or negative tokens. Telemetry counts are client-reported and untrusted. `workspace_id` is derived strictly from `X-API-Key`, never the body.
+  - *Transaction Start `now()`*: PostgreSQL `now()` evaluates at transaction start, causing rows in one transaction to share `created_at`; tie-breaking by `id DESC` preserves deterministic order.
+- **Interview Questions & Answers**:
+  1. *Q: Why hash API keys with SHA-256 instead of Argon2 or Fernet encryption?*
+     A: 256-bit random keys cannot be dictionary-attacked, so SHA-256 provides sub-millisecond verification without Argon2 CPU spikes on hot ingest paths, while irreversible hashing stops attackers from extracting usable keys from DB backups (unlike symmetric encryption).
+  2. *Q: How does a partial unique index enable safe optional idempotency keys?*
+     A: Adding `WHERE idempotency_key IS NOT NULL` restricts uniqueness checks to keyed requests, allowing multiple unkeyed (`NULL`) events without collision while backing atomic `ON CONFLICT DO NOTHING` deduplication.
+  3. *Q: Why should `workspace_id` be derived from the API key rather than trusted in the request body?*
+     A: Trusting body tenant IDs allows any key holder to inject spoofed telemetry into other tenants (IDOR). Binding keys to workspaces server-side enforces strict isolation.
+  4. *Q: Why is a tie-breaker column like `id DESC` needed when sorting by `created_at DESC` in PostgreSQL?*
+     A: `now()` returns the transaction start timestamp; multiple rows inserted in one transaction share identical `created_at`, making secondary ordering on monotonic `id` essential for deterministic pagination.
+- **Revision Summary**: Milestone 8 establishes secure `kst_` API keys and idempotent, privacy-enforcing LLM telemetry ingestion.
+
+---
+
 ## Learning Notes — Milestone 7: User Management, Concurrency Protection & Password Lifecycle
 
 - **Concepts Covered**: Race conditions, pessimistic row locks (`FOR UPDATE`), last-admin invariant, soft vs hard delete, multi-tenant 404 vs 403 isolation, session revocation, 400 vs 401 credential error semantics, and admin trust model.

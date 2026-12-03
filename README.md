@@ -4,7 +4,7 @@
 
 Kestrel AI Control Center is an observability and operations dashboard for LLM-powered applications. It tracks usage, token consumption, cost, latency, errors, provider health, and operational alerts across AI systems, providing engineering teams with centralized visibility and control over their LLM integrations.
 
-**Status: in development — Milestone 7**
+**Status: in development — Milestone 8**
 
 ## Tech Stack
 
@@ -23,7 +23,8 @@ Kestrel AI Control Center is an observability and operations dashboard for LLM-p
 - [System Architecture](docs/ARCHITECTURE.md) — Process topology, architectural invariants, backend modules, and provider adapter design.
 - [Security Architecture & Policies](docs/SECURITY.md) — Authentication architecture, Argon2id, JWT token claims, session rotation, audit logging, and tenant isolation.
 - [Database Schema Design](docs/DATABASE_SCHEMA.md) — Catalog of 12 relational tables, conventions, constraints, and Mermaid ERD.
-- [Architecture Decisions (ADRs)](docs/ARCHITECTURE_DECISIONS.md) — 26 Architecture Decision Records documenting key engineering trade-offs.
+- [Telemetry Ingest API Contract](docs/INGEST_API.md) — Public ingestion endpoint schema, idempotency rules, and privacy guarantees.
+- [Architecture Decisions (ADRs)](docs/ARCHITECTURE_DECISIONS.md) — Architecture Decision Records documenting key engineering trade-offs.
 - [Learning Notes](docs/LEARNING_NOTES.md) — Key conceptual definitions, operational rationale, and interview takeaways.
 - [Project Context](docs/PROJECT_CONTEXT.md) — Compact context for agent continuity, environment state, and direct-to-main workflow.
 - [Project Status](docs/PROJECT_STATUS.md) — Current milestone status matrix and implementation tracking.
@@ -32,12 +33,12 @@ Kestrel AI Control Center is an observability and operations dashboard for LLM-p
 
 ## Implementation Status
 
-**Implemented**: Repository skeleton, documentation system, Docker Compose PostgreSQL 17 development environment, FastAPI backend skeleton with configuration, structured logging, request-ID middleware, database connection module, `/health` and `/health/ready` probes, database schema design, Alembic migrations (`0001`, `0002`, and `0003`), SQLAlchemy 2.0 `workspaces`, `users`, `refresh_tokens`, and canonical `audit_logs` models, Argon2id password hashing, JWT bearer token authentication, HttpOnly refresh token rotation with reuse detection, `/api/v1/auth/register`, `/api/v1/auth/login`, `/api/v1/auth/refresh`, `/api/v1/auth/logout`, `/api/v1/auth/me`, `/api/v1/auth/change-password`, user management module (`POST /api/v1/users`, `GET /api/v1/users`, `GET /api/v1/users/{user_id}`, `PATCH /api/v1/users/{user_id}`, `PUT /api/v1/users/{user_id}/password`), workspace row lock concurrency protection on last active admin, workspace-scoped repository multi-tenant isolation (`WorkspaceScopedRepository`), session family revocation on lifecycle changes, `/api/v1/audit-logs` administrative endpoint, and GitHub Actions CI workflow (PostgreSQL 17 service container, uv sync, linting, migration check, pytest suite, in-repo secret scan, Gitleaks, and advisory dependency audit). Tested with 137 automated unit and integration tests running against PostgreSQL.
+**Implemented**: Repository skeleton, documentation system, Docker Compose PostgreSQL 17 development environment, FastAPI backend skeleton with configuration, structured logging, request-ID middleware, database connection module, `/health` and `/health/ready` probes, database schema design, Alembic migrations (`0001`–`0004`), SQLAlchemy 2.0 `workspaces`, `users`, `refresh_tokens`, canonical `audit_logs`, `api_keys`, and `usage_events` models, Argon2id password hashing, JWT bearer token authentication, HttpOnly refresh token rotation with reuse detection, `/api/v1/auth/*` (including `/change-password`), user management module (`/api/v1/users*`) with workspace row lock concurrency protection, API key management (`/api/v1/api-keys*` with `kst_` keys, SHA-256 at rest, 20-key active quota), telemetry ingestion endpoint (`POST /api/v1/ingest/events` with `X-API-Key` auth, strict `extra="forbid"` privacy validation, and `ON CONFLICT DO NOTHING` idempotency), usage event feed (`GET /api/v1/usage/events`), `/api/v1/audit-logs`, and GitHub Actions CI workflow. Tested with 193 automated unit and integration tests running against PostgreSQL.
 
 ## Continuous Integration
 
 Every push to `main` and pull request triggers automated CI checks defined in [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
-1. **Backend (`backend`)**: Runs on Ubuntu with a real PostgreSQL 17 service container. Performs `uv run ruff check .`, `uv run ruff format --check .`, `uv run alembic upgrade head`, `uv run alembic check` (schema drift detection), and `uv run pytest -ra` (137 tests).
+1. **Backend (`backend`)**: Runs on Ubuntu with a real PostgreSQL 17 service container. Performs `uv run ruff check .`, `uv run ruff format --check .`, `uv run alembic upgrade head`, `uv run alembic check` (schema drift detection), and `uv run pytest -ra` (193 tests).
 2. **Secret Scan (`secrets`)**: Full repository scan using the in-repo script `scripts/secret_scan.py` followed by `gitleaks/gitleaks-action@v3`.
 3. **Dependency Audit (`dependency-audit`)**: Exports locked dependencies and runs `pip-audit` via `uvx` (advisory, non-blocking).
 

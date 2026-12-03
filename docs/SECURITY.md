@@ -96,7 +96,17 @@ Kestrel uses a shared-database, shared-schema multi-tenancy model isolated at th
 
 ---
 
-## 6. Frontend Security Contract
+## 6. API Keys & Telemetry Ingestion Security (ADR-019, ADR-032, ADR-033)
+
+- **Format & Cryptographic Storage**: API keys are generated as `kst_<secrets.token_urlsafe(32)>` (256-bit entropy). Only the unsalted SHA-256 hex digest (`key_hash`) is persisted in `api_keys`. The plaintext key is returned strictly once on creation with `Cache-Control: no-store` and is never logged or retrievable afterward.
+- **Prefix Display & Auditability**: Lists and audit logs (`api_key.create`, `api_key.revoke`) display only the 12-character `key_prefix`.
+- **Revocation & Quota**: Workspace admins can idempotently revoke keys (`POST /api/v1/api-keys/{key_id}/revoke`). Active keys are capped at 20 per workspace under an exclusive workspace lock; revoked keys do not count toward the limit.
+- **`last_used_at` Throttling**: Valid ingestion updates `last_used_at` via conditional SQL at most once per minute inside the request transaction to avoid write amplification on hot ingestion paths.
+- **Strict Plane Separation**: API keys (`X-API-Key` header) authenticate **only** `POST /api/v1/ingest/events` and derive the target `workspace_id` from the database key record. JWT user endpoints reject API keys, and the ingest endpoint rejects JWTs. All failed API-key authentications emit safe reason codes only and return an identical `401 Invalid API key`.
+
+---
+
+## 7. Frontend Security Contract
 
 - **Access Token In-Memory Only (ADR-018)**: Short-lived access tokens (15-minute lifespan) are retained strictly in JavaScript application memory (React state/context). They must **never** be written to `localStorage`, `sessionStorage`, or client-side storage.
 - **Cookie Handling**: Browsers manage the `kestrel_refresh` cookie automatically. The client application code cannot and should not attempt to read or modify it.
@@ -127,7 +137,10 @@ Kestrel uses a shared-database, shared-schema multi-tenancy model isolated at th
 
 | Area | Current Status | Planned Mitigation | Milestone |
 |---|---|---|---|
-| **Rate Limiting** | Known gap; no rate limits on `/auth/login`, `/auth/register`, `/auth/change-password`, or `/users` | Slowapi / Redis sliding-window rate limiting on auth and user routes | Milestone 13 |
+| **Rate Limiting & Ingest Body Limits** | Known gap; no rate limits or request body caps on `/auth/*`, `/users`, or `/ingest/events` | Application rate limits + Nginx `limit_req` and `client_max_body_size` before production | Milestone 15 / Deploy |
+| **Untrusted Telemetry Reporting** | Accepted trade-off; token counts, latency, and timestamps are client-reported and can be spoofed by anyone holding an active API key | Documented trust model; isolate keys per app and revoke compromised keys | Milestone 8 |
+| **Manual Key Rotation & No Scopes** | Accepted trade-off; rotation requires manually creating a new key and revoking the old one; keys have workspace-wide ingest scope only | Scoped keys / automated rotation hooks may be added post-MVP | Future Milestone |
+| **Idempotency Conflict Policy** | Accepted trade-off; first-write-wins (`ON CONFLICT DO NOTHING`) ignores mismatched payloads sharing an existing `idempotency_key` | Client SDK enforces unique UUID keys per logical LLM call | Milestone 8 |
 | **Email Disclosure at Creation** | Known trade-off; 409 Conflict reveals registered email existence | User creation is admin-restricted; accepted trade-off for direct provisioning | Milestone 7 |
 | **JWT Lifespan after Password Change** | Known trade-off; unexpired JWT (<= 15 min) remains valid until expiry; all refresh tokens revoked immediately | Acceptable for short-lived JWTs (15 min); instant deactivation blocks all requests | Milestone 7 |
 | **Forced Password Reset** | Not yet implemented; temporary admin-set passwords have no forced reset flag | Add `must_change_password` boolean on user model requiring immediate reset | Future Milestone |
@@ -136,10 +149,10 @@ Kestrel uses a shared-database, shared-schema multi-tenancy model isolated at th
 | **Session Revocation** | **Resolved** (Milestone 5, 7) | Family invalidation on logout, reuse detection, deactivation, and password change | Milestone 5 / 7 |
 | **Audit Logs** | **Resolved** (Milestone 5b, 7) | Canonical `audit_logs` (migration 0003), 64-char request-ID, recursive sanitization | Milestone 5b / 7 |
 | **User Management & RBAC** | **Resolved** (Milestone 7) | Admin CRUD, workspace row lock on last admin, 404 tenant isolation (ADR-030/031) | Milestone 7 |
+| **API Keys & Ingest Privacy** | **Resolved** (Milestone 8) | `kst_` SHA-256 keys, shown once, `extra="forbid"` rejects prompt/response fields (ADR-032/033) | Milestone 8 |
 | **Secret Scanning** | **Resolved** (Milestone 6) | In-repo `scripts/secret_scan.py` pre-push gate + Gitleaks action in CI (ADR-029) | Milestone 6 |
 | **Dependency Vulnerability Scanning** | **Resolved (Advisory in CI)** (Milestone 6) | `uv export` + `uvx pip-audit` advisory job in GitHub Actions CI (ADR-029) | Milestone 6 |
-| **CORS** | Restrictive default (same-origin) | Configured explicitly when frontend origin is scaffolded | Milestone 13/14 |
-| **API Keys** | Not yet implemented | SHA-256 hashed ingestion keys with prefix display (`kst_live_`) | Milestone 8 |
+| **CORS** | Restrictive default (same-origin) | Configured explicitly when frontend origin is scaffolded | Milestone 15/16 |
 | **CI Action Pinning** | Planned | Pin third-party GitHub Actions to full immutable commit SHAs | Future Milestone |
 | **Automated Dependency Updates** | Planned | Dependabot or Renovate for automated pull requests on vulnerable dependencies | Future Milestone |
 | **Self-Service Password Reset via Email**| Not yet implemented | Time-limited signed reset tokens dispatched via email service | Future Milestone |

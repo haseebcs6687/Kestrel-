@@ -20,6 +20,15 @@ backend/
       tenancy.py            # WorkspaceScopedRepository multi-tenant base class
     modules/
       __init__.py
+      api_keys/             # Workspace API key management & X-API-Key authentication
+        __init__.py
+        dependencies.py     # get_api_key_principal and throttled last_used_at
+        models.py           # ApiKey SQLAlchemy model (SHA-256 hash)
+        repository.py       # Scoped ApiKeyRepository & active hash lookup
+        router.py           # /api-keys endpoints (admin-restricted)
+        schemas.py          # CreateApiKeyRequest, ApiKeyCreatedResponse, ApiKeyRead
+        security.py         # kst_ key generator and SHA-256 hasher
+        service.py          # Key creation (20-key limit) & idempotent revocation
       audit/                # Operational and security audit logging
         __init__.py
         models.py           # AuditLog model with composite indexing
@@ -37,10 +46,21 @@ backend/
         security.py         # Argon2id password hashing and JWT/refresh token helpers
         service.py          # Registration, login authentication workflows
         sessions.py         # Refresh token rotation, reuse detection, and revocation
+      ingest/               # Telemetry ingestion pipeline
+        __init__.py
+        router.py           # POST /ingest/events (X-API-Key authenticated)
+        schemas.py          # Strict IngestEventRequest (extra="forbid")
+        service.py          # PostgreSQL ON CONFLICT DO NOTHING idempotent write
       platform/             # Liveness (/health) and readiness (/health/ready) probes
         __init__.py
         router.py
         schemas.py
+      usage/                # Usage telemetry models and feed
+        __init__.py
+        models.py           # UsageEvent model with partial unique index
+        repository.py       # Workspace-scoped UsageEventRepository
+        router.py           # GET /usage/events feed
+        schemas.py          # UsageEventRead schema
       users/                # User management (create, read, update, admin password reset)
         __init__.py
         router.py           # /users endpoints (admin-restricted)
@@ -114,6 +134,11 @@ Alembic manages all schema evolution against PostgreSQL:
 | `GET` | `/api/v1/users/{user_id}` | Read user details by ID (404 for other tenants) | Versioned `/api/v1` | Admin Only |
 | `PATCH`| `/api/v1/users/{user_id}` | Update role or is_active (workspace row lock on last admin) | Versioned `/api/v1` | Admin Only |
 | `PUT` | `/api/v1/users/{user_id}/password` | Admin resets user password and revokes all sessions | Versioned `/api/v1` | Admin Only |
+| `POST`| `/api/v1/api-keys` | Issue a new API key (shown once, max 20 active) | Versioned `/api/v1` | Admin Only |
+| `GET` | `/api/v1/api-keys` | List workspace API keys (prefixes/metadata only) | Versioned `/api/v1` | Admin Only |
+| `POST`| `/api/v1/api-keys/{key_id}/revoke` | Idempotently revoke an API key | Versioned `/api/v1` | Admin Only |
+| `POST`| `/api/v1/ingest/events` | Ingest a single LLM telemetry event with idempotency | Versioned `/api/v1` | `X-API-Key` Header |
+| `GET` | `/api/v1/usage/events` | Paginated, filterable workspace usage event feed | Versioned `/api/v1` | Bearer Token |
 | `GET` | `/api/v1/audit-logs` | Retrieve audit log entries (paginated) | Versioned `/api/v1` | Admin Only |
 | `GET` | `/docs` | Interactive Swagger API documentation (disabled in prod) | Unversioned root | Public |
 | `GET` | `/openapi.json`| OpenAPI 3.1 specification schema (disabled in prod) | Unversioned root | Public |
@@ -148,4 +173,24 @@ curl.exe -X POST http://127.0.0.1:8000/api/v1/auth/change-password \
   -H "Authorization: Bearer <USER_ACCESS_TOKEN>" \
   -H "Content-Type: application/json" \
   -d '{"current_password": "<CURRENT_PASSWORD>", "new_password": "<NEW_PASSWORD>"}'
+
+# Issue an API key (Admin only)
+curl.exe -X POST http://127.0.0.1:8000/api/v1/api-keys \
+  -H "Authorization: Bearer <ADMIN_ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "prod-rag-service"}'
+
+# Revoke an API key (Admin only)
+curl.exe -X POST http://127.0.0.1:8000/api/v1/api-keys/<KEY_UUID>/revoke \
+  -H "Authorization: Bearer <ADMIN_ACCESS_TOKEN>"
+
+# Ingest telemetry event (X-API-Key header)
+curl.exe -X POST http://127.0.0.1:8000/api/v1/ingest/events \
+  -H "X-API-Key: kst_<YOUR_API_KEY>" \
+  -H "Content-Type: application/json" \
+  -d '{"occurred_at": "2026-12-03T12:00:00Z", "app_name": "rag-bot", "provider": "openai", "model": "gpt-4o-mini", "input_tokens": 120, "output_tokens": 30, "token_source": "measured", "latency_ms": 210, "status": "success", "idempotency_key": "req-001"}'
+
+# Query usage event feed (Any workspace user)
+curl.exe -X GET "http://127.0.0.1:8000/api/v1/usage/events?limit=20&provider=openai" \
+  -H "Authorization: Bearer <USER_ACCESS_TOKEN>"
 ```
