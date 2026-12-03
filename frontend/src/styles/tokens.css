@@ -1,0 +1,109 @@
+:root {
+  --primary: #5156be;
+  --primary-foreground: #ffffff;
+  --secondary: #5e6275;
+  --secondary-foreground: #ffffff;
+  --ring: #5156be;
+
+  --background: #ffffff;
+  --foreground: #313533;
+  --heading-foreground: #313533;
+  --card: #ffffff;
+  --card-foreground: #313533;
+  --muted: #f8f9fa;
+  --muted-foreground: #5f6368;
+  --border: #e9e9ef;
+  --input: #e9e9ef;
+
+  --sidebar: #fbfaff;
+  --sidebar-foreground: #545a6d;
+  --sidebar-border: #e9e9ef;
+  --sidebar-active-bg: #f3f8fb;
+  --sidebar-active-fg: #5156be;
+
+  --topbar: #ffffff;
+  --topbar-foreground: #313533;
+
+  --success: #2ab57d;
+  --success-fg: #13734b;
+  --success-bg: #e6f7f0;
+
+  --info: #4ba6ef;
+  --info-fg: #0c5488;
+  --info-bg: #e7f3fd;
+
+  --warning: #ffbf53;
+  --warning-fg: #8a5200;
+  --warning-bg: #fff5db;
+
+  --danger: #fd625e;
+  --danger-fg: #b4231f;
+  --danger-bg: #feeceb;
+  --destructive: #b4231f;
+
+  --chart-primary: #5156be;
+  --chart-secondary: #858af0;
+  --chart-grid: #e9e9ef;
+
+  --radius: 0.25rem;
+  --shadow-card: 0 5px 20px -6px rgba(116, 120, 141, 0.1);
+}
+
+.dark {
+  --primary: #5156be;
+  --primary-foreground: #ffffff;
+  --secondary: #6c7185;
+  --secondary-foreground: #ffffff;
+  --ring: #858af0;
+
+  --background: #313533;
+  --foreground: #adb5bd;
+  --heading-foreground: #ffffff;
+  --card: #2c302e;
+  --card-foreground: #e2e6ea;
+  --muted: #2f3331;
+  --muted-foreground: #98a0a8;
+  --border: #383d3b;
+  --input: #383d3b;
+
+  --sidebar: #2c302e;
+  --sidebar-foreground: #adb5bd;
+  --sidebar-border: #373c39;
+  --sidebar-active-bg: #34415d;
+  --sidebar-active-fg: #ffffff;
+
+  --topbar: #2c302e;
+  --topbar-foreground: #e9ecef;
+
+  --success: #2ab57d;
+  --success-fg: #6ee7b7;
+  --success-bg: #1b382d;
+
+  --info: #4ba6ef;
+  --info-fg: #7dd3fc;
+  --info-bg: #1b3244;
+
+  --warning: #ffbf53;
+  --warning-fg: #fcd34d;
+  --warning-bg: #3b3019;
+
+  --danger: #fd625e;
+  --danger-fg: #fca5a5;
+  --danger-bg: #3f2222;
+  --destructive: #fca5a5;
+
+  --chart-primary: #858af0;
+  --chart-secondary: #5156be;
+  --chart-grid: #383d3b;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

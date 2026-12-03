@@ -1,19 +1,32 @@
-# Frontend — Kestrel AI Control Center
+# React + TypeScript + Vite
 
-## Purpose
-Web-based user interface for Kestrel AI Control Center, presenting real-time telemetry, cost intelligence, provider status, alert feeds, and management settings for LLM operations.
+This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
-## Planned Layout & Stack
-- **Framework & Build**: React 18+, TypeScript, Vite.
-- **Styling & Components**: Tailwind CSS, shadcn/ui accessible component primitives.
-- **State & Data Fetching**: TanStack Query (React Query) for server state caching and optimistic updates.
-- **Data Visualization**: Apache ECharts for interactive usage, cost, token, and latency time-series charts.
-- **Visual Direction**: Modern, high-density dashboard inspired by the layout, spacing, and color feel of the Minia admin design language (no third-party code or assets copied).
-- **Views**:
-  - Overview / KPI stat cards (requests, tokens, spend, error rate)
-  - Usage analytics (time, provider, model, application)
-  - Cost analytics & pricing tables
-  - Performance analytics (avg, p50, p95, p99 latency)
-  - Provider health & status monitors
-  - Alerts & incident management feed
-  - Workspace, API keys, and audit logs
+Currently, two official plugins are available:
+
+- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
+- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+
+## React Compiler
+
+The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+
+## Expanding the Oxlint configuration
+
+If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+
+```json
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "oxc"],
+  "options": {
+    "typeAware": true
+  },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/only-export-components": ["warn", { "allowConstantExport": true }]
+  }
+}
+```
+
+See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
