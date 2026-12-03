@@ -1,6 +1,7 @@
 """Application entry point and factory function for Kestrel AI Control Center."""
 
 from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.core.config import Settings, get_settings
@@ -120,6 +121,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return JSONResponse(
             status_code=status.HTTP_404_NOT_FOUND,
             content={"detail": "API key not found"},
+        )
+
+    @app.exception_handler(RequestValidationError)
+    def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+        sanitized = [
+            {
+                "type": err.get("type"),
+                "loc": list(err.get("loc", ())),
+                "msg": err.get("msg"),
+            }
+            for err in exc.errors()
+        ]
+        return JSONResponse(
+            status_code=422,
+            content={"detail": sanitized},
         )
 
     @app.exception_handler(ApiKeyLimitError)
