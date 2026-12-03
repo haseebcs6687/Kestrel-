@@ -22,11 +22,11 @@
 ## Development Workflow
 - **Direct-to-Main**: Development proceeds directly on branch `main` using Conventional Commits. No feature branch overhead or pull request delays for solo implementation.
 - **Milestone Tags**: Each completed milestone is tagged on `main` (e.g. `m6-ci`, `m7-user-management`, `m8-api-keys-ingest`, `m9a-python-sdk`, `m10a-frontend-foundation`) to provide immutable rollback points.
-- **Pre-Push Quality Gate**: Before pushing to `main`, all checks must pass:
+- **Pre-Push Quality Gate**: Gate the exact commit you push — before pushing to `main`, run in order:
+  0. Verify `git status --porcelain` is **empty** (every change committed; never leave fixed files unstaged)
   1. From `frontend/`: `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test -- --run`, and `npm run build`
-  2. From `sdk/python/`: `uv run ruff check .`, `uv run ruff format --check .`, and `uv run pytest`
-  3. From `backend/`: `uv run ruff check .`, `uv run ruff format --check .`, `uv run alembic check`, and `uv run pytest -ra` (when backend changes)
-  4. From repo root: `python scripts/secret_scan.py`, literal git grep for `POSTGRES_PASSWORD` and `JWT_SECRET_KEY`, and `docker run --rm -v "${PWD}:/repo" ghcr.io/gitleaks/gitleaks:latest detect --source /repo --redact --no-banner`
+  2. From `sdk/python/`: `uv run ruff check .`, `uv run ruff format --check .`, and `uv run pytest` (if SDK files changed; otherwise CI runs them); from `backend/` run the same plus `uv run alembic check` only if backend files changed
+  3. From repo root: `python scripts/secret_scan.py`, literal git grep for `POSTGRES_PASSWORD` and `JWT_SECRET_KEY`, `docker run --rm -v "${PWD}:/repo" ghcr.io/gitleaks/gitleaks:latest detect --source /repo --redact --no-banner`, and `actionlint` if `.github/workflows/ci.yml` changed
 
 ## Architecture & Technology Summary
 1. Modular monolith architecture with a separate worker process sharing database models and code.

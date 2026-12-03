@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTheme } from "@/app/theme";
 import { ChartCard } from "@/components/charts/ChartCard";
 import { DeltaBadge } from "@/components/common/DeltaBadge";
@@ -145,16 +145,17 @@ export default function DesignSystemPage() {
   const { theme } = useTheme();
   const [range, setRange] = useState<RangeOption>("7d");
   const [retryCount, setRetryCount] = useState(0);
-  const [computedColors, setComputedColors] = useState<Record<string, string>>({});
 
-  useEffect(() => {
+  const computedColors = useMemo(() => {
+    void theme;
+    if (typeof window === "undefined") return {};
     const styles = window.getComputedStyle(document.documentElement);
     const next: Record<string, string> = {};
     for (const item of TOKEN_SWATCHES) {
       const firstVar = item.token.split(" / ")[0]?.trim() ?? item.token;
       next[item.token] = styles.getPropertyValue(firstVar).trim();
     }
-    setComputedColors(next);
+    return next;
   }, [theme]);
 
   const activeSeries = SERIES_BY_RANGE[range];

@@ -20,7 +20,6 @@ export default tseslint.config(
     rules: {
       ...reactHooks.configs.recommended.rules,
       ...jsxA11y.flatConfigs.recommended.rules,
-      "react-hooks/set-state-in-effect": "off",
     },
   },
 );
