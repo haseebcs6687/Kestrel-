@@ -5,9 +5,16 @@ interface ErrorStateProps {
   title?: string;
   message: string;
   onRetry?: () => void;
+  headingAs?: "h2" | "h3";
 }
 
-export function ErrorState({ title = "Unable to load data", message, onRetry }: ErrorStateProps) {
+export function ErrorState({
+  title = "Unable to load data",
+  message,
+  onRetry,
+  headingAs = "h2",
+}: ErrorStateProps) {
+  const Heading = headingAs;
   return (
     <div
       role="alert"
@@ -16,7 +23,7 @@ export function ErrorState({ title = "Unable to load data", message, onRetry }: 
       <div className="mb-3 flex size-10 items-center justify-center rounded-full bg-danger-bg text-danger-fg">
         <AlertCircle className="size-5" aria-hidden="true" />
       </div>
-      <h3 className="text-sm font-semibold text-heading">{title}</h3>
+      <Heading className="text-sm font-semibold text-heading">{title}</Heading>
       <p className="mt-1 max-w-md text-sm text-muted-foreground">{message}</p>
       {onRetry && (
         <Button type="button" variant="secondary" size="sm" className="mt-4" onClick={onRetry}>
