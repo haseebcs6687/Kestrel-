@@ -56,6 +56,15 @@ export function ChartCard({
     const el = containerRef.current;
     if (!el || loading || error || isEmpty) return;
 
+    const canvasProbe = document.createElement("canvas");
+    let hasCanvas2d = false;
+    try {
+      hasCanvas2d = Boolean(canvasProbe.getContext("2d"));
+    } catch {
+      hasCanvas2d = false;
+    }
+    if (!hasCanvas2d) return;
+
     const resolveRoleColor = (role?: ChartSeriesItem["role"], idx = 0) => {
       if (role === "success") return colors.success;
       if (role === "warning") return colors.warning;
@@ -66,6 +75,7 @@ export function ChartCard({
 
     let instance: echarts.ECharts | null = null;
     try {
+      echarts.getInstanceByDom(el)?.dispose();
       instance = echarts.init(el, undefined, { renderer: "canvas" });
       instance.setOption({
         animation: false,
@@ -82,11 +92,10 @@ export function ChartCard({
           textStyle: { color: colors.mutedText, fontSize: 12 },
         },
         grid: {
-          top: 24,
-          right: 16,
-          bottom: series.length > 1 ? 48 : 36,
-          left: 52,
-          containLabel: true,
+          top: 28,
+          right: 20,
+          bottom: series.length > 1 ? 56 : 44,
+          left: 56,
         },
         xAxis: {
           type: "category",
@@ -129,7 +138,11 @@ export function ChartCard({
 
     return () => {
       observer?.disconnect();
-      instance?.dispose();
+      try {
+        instance?.dispose();
+      } catch {
+        // Ignore disposal errors when no canvas context exists.
+      }
     };
   }, [categories, colors, error, isEmpty, loading, series, type, xAxisLabel, yAxisLabel]);
 
