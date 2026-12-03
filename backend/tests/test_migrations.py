@@ -240,3 +240,47 @@ def test_migration_0003_upgrade_downgrade_and_abort_with_rows(throwaway_db: Engi
     # 8. Downgrade to base, then re-upgrade to head
     command.downgrade(alembic_cfg, "base")
     command.upgrade(alembic_cfg, "head")
+
+
+def test_migration_0004_upgrade_downgrade_and_indexes(throwaway_db: Engine) -> None:
+    """Verify migration 0004 creates api_keys and usage_events with partial index."""
+    alembic_ini_path = REPO_ROOT / "backend" / "alembic.ini"
+    alembic_cfg = Config(str(alembic_ini_path))
+    alembic_cfg.set_main_option("script_location", str(REPO_ROOT / "backend" / "migrations"))
+    alembic_cfg.attributes["sqlalchemy_url"] = throwaway_db.url
+
+    # 1. Upgrade to head (0004)
+    command.upgrade(alembic_cfg, "head")
+    inspector = inspect(throwaway_db)
+    tables = inspector.get_table_names()
+    assert "api_keys" in tables
+    assert "usage_events" in tables
+
+    ak_indexes = [idx["name"] for idx in inspector.get_indexes("api_keys")]
+    assert "ix_api_keys_workspace_id" in ak_indexes
+
+    usage_indexes = {idx["name"]: idx for idx in inspector.get_indexes("usage_events")}
+    assert "ix_usage_events_workspace_id_occurred_at" in usage_indexes
+    assert "ix_usage_events_workspace_id_provider_occurred_at" in usage_indexes
+    assert "ix_usage_events_workspace_id_model_occurred_at" in usage_indexes
+    assert "ix_usage_events_workspace_id_app_name_occurred_at" in usage_indexes
+    assert "uq_usage_events_workspace_id_idempotency_key" in usage_indexes
+
+    partial_idx = usage_indexes["uq_usage_events_workspace_id_idempotency_key"]
+    assert partial_idx["unique"] is True
+    assert "idempotency_key IS NOT NULL" in str(
+        partial_idx.get("dialect_options", {}).get("postgresql_where", "")
+    )
+
+    # 2. Downgrade one step to 0003
+    command.downgrade(alembic_cfg, "0003")
+    inspector_0003 = inspect(throwaway_db)
+    tables_0003 = inspector_0003.get_table_names()
+    assert "api_keys" not in tables_0003
+    assert "usage_events" not in tables_0003
+    assert "audit_logs" in tables_0003
+
+    # 3. Downgrade to base and re-upgrade to head cleanly
+    command.downgrade(alembic_cfg, "base")
+    command.upgrade(alembic_cfg, "head")
+    command.check(alembic_cfg)
