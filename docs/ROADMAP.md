@@ -24,10 +24,11 @@ Kestrel AI Control Center is built according to a layered, defense-in-depth arch
 | **M6** | GitHub Actions CI for Backend | GitHub Actions CI workflow (PostgreSQL 17 service, uv sync, lint, migrations, pytest), dual-layer secret scanning, and advisory pip-audit. | **Complete** |
 | **M7** | User Management & Lifecycle | Admin user provisioning, role/active updates, workspace row lock on last active admin, admin password reset, self-service password change, and session revocation. | **Complete** |
 | **M8** | API Keys & Telemetry Ingestion | `api_keys` model with SHA-256 hashes, prefix display, `POST /api/v1/ingest/events` with idempotency, and `GET /api/v1/usage/events` feed. | **Complete** |
-| **M9a** | Python Client SDK (`kestrel-client`) | Independent `sdk/python/` package with non-blocking bounded queue, retries, extractors, estimator, contract tests, and CI job. | **Complete** |
-| **M9b** | Instrument Author's RAG App | Integrate `kestrel-client` into the author's RAG app (requires the RAG app folder path and LLM client library it uses). | Pending |
-| **M10** | Provider Connections & Probes | `provider_connections` table, Fernet credential encryption, automated provider health checks, and latency probes. | Pending |
-| **M11** | Model Pricing & Cost Engine | `model_prices` table with versioned rate cards; automated token calculation and USD cost accounting on ingestion. | Pending |
+| **M9a** | Python Client SDK (`kestrel-client`) | Independent `sdk/python/` package with non-blocking bounded queue, retries, `usage_from_openai`/`usage_from_ollama`/`usage_from_gemini`/`estimate_tokens`, `record()`, contract tests, and CI job. | **Complete** (reconciled M10a) |
+| **M9b** | Instrument Author's RAG App | Integrate `kestrel-client` into the author's RAG app. | **ON HOLD** (waiting for RAG app folder path, LLM client library, and provider availability: Groq, Gemini, or Ollama) |
+| **M10a** | Frontend Foundations & Design System | Vite + React + TypeScript SPA (`frontend/`), extracted WCAG AA light/dark tokens, layout shell, base & chart components, dev-only `/design-system`, tests, and CI job. | **Complete** |
+| **M10b** | Frontend Auth & Session Flow | Login screen (`/login`), in-memory access token, HttpOnly refresh cookie bootstrap, silent background refresh, and protected route guards. | **Next** |
+| **M11** | Model Pricing, Cost Engine & Demo Seed | `model_prices` table with versioned rate cards, USD cost computation, and a clearly labelled demo-data seed script. | Pending |
 | **M12** | Usage Analytics & Rollups | `usage_hourly` pre-aggregated summaries, time-series rollups, spend velocity, and percentile latency queries. | Pending |
 | **M13** | Alert Rules & Incident Engine | Threshold condition evaluation for spend, error rate, and latency spikes; deduplicated incident lifecycle. | Pending |
 | **M14** | Alert Webhooks & Dispatcher | Outbound webhook delivery system (Slack, Discord, generic webhooks) with retry policies and signature headers. | Pending |

@@ -5,6 +5,27 @@ Each entry follows: Concept | Definition | Why it matters | How we used it | Arc
 
 ---
 
+## Learning Notes — Milestone 10a: Frontend Foundation, Design System & Evidence Discipline
+
+- **Concepts Covered**: Design tokens (`tokens.css` CSS vars), shadcn/ui copy-in component model, SPA + single-origin `/api` proxy (ADR-026), automated WCAG AA contrast & hex-scan tests, accessible charts (`role="img"`, axes, status palette discipline), `localStorage` exception safety, external `theme-init.js` CSP compatibility (ADR-039), and raw evidence integrity in engineering reports.
+- **Architecture & Key Decisions**:
+  - *Design Tokens & WCAG Tests*: Centralizing colors in `tokens.css` enables instant light/dark switching via `html.dark` and lets unit tests mathematically verify contrast ratios (`>= 4.5:1` text, `>= 3.0:1` focus rings) and forbid hardcoded hex values in components/charts.
+  - *Copy-In UI & Single Origin*: `shadcn/ui` generates owned TypeScript/Tailwind components inside `src/components/ui/` rather than opaque third-party packages; Vite proxies `/api` to FastAPI `:8000` so dev mirrors Nginx single-origin cookie semantics without CORS.
+  - *CSP-Safe Theme & Accessible Charts*: `public/theme-init.js` executes before React mounts without inline `<script>`, and `localStorage` writes wrap in `try/catch`. ECharts uses tree-shaken imports, runtime CSS var themes (`useChartTheme`), `role="img"` + `aria-label`, and semantic green/red exclusively for status/delta polarity.
+  - *Evidence Integrity*: Always capture raw CLI/test outputs to files before citing hashes or test IDs in reports to prevent memory-driven transcription errors.
+- **Interview Questions & Answers**:
+  1. *Q: Why avoid storing hex colors in chart components when CSS variables exist?*
+     A: Hardcoded hex breaks dark-mode transitions cleanly; reading `getComputedStyle(document.documentElement)` keeps ECharts synchronized with active theme tokens.
+  2. *Q: Why prefer an external `public/theme-init.js` over an inline `<script>` in `index.html` to prevent theme flash?*
+     A: Inline scripts force `'unsafe-inline'` or per-build script hashes under strict CSP (`script-src 'self'`), weakening XSS protection.
+  3. *Q: What advantage does shadcn/ui's copy-in model provide over component libraries?*
+     A: Teams own the exact DOM, styling, and `aria-*` semantics directly in-repo with zero black-box styling overrides.
+  4. *Q: Why must KPI deltas specify polarity (`higher_is_better` vs `lower_is_better`) rather than just positive/negative sign?*
+     A: Latency dropping (`-14%`) is healthy (green) while spend rising (`+10%`) is harmful (red); polarity prevents misleading color cues and ensures `sr-only` text conveys quality.
+- **Revision Summary**: Milestone 10a builds Kestrel's strict TypeScript SPA foundation with WCAG-tested tokens, accessible ECharts, dev-only design catalog, and full CI checks.
+
+---
+
 ## Learning Notes — Milestone 9a: Fail-Safe Telemetry SDK & Contract Testing
 
 - **Concepts Covered**: SDK design, fail-safe non-blocking telemetry, bounded queues & background threads, retry with backoff/jitter & idempotency keys, privacy-preserving estimation, contract tests, and non-echoing 422 handlers.

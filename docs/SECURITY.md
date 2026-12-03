@@ -131,6 +131,10 @@ Kestrel uses a shared-database, shared-schema multi-tenancy model isolated at th
 - **Secret Scanning Quality Gate (ADR-029)**: Every commit and push requires automated regex and literal scans via `python scripts/secret_scan.py` for database passwords, JWT secrets, forbidden `.env*` files, private keys, and provider API key prefixes (`sk-`, `AIza`, `gsk_`). In CI, this is backed up by `gitleaks/gitleaks-action@v3`.
 - **Startup Protection**: If `JWT_SECRET_KEY` is missing, shorter than 32 characters, or contains the placeholder `change_me`, the application refuses to start.
 - **No-Cache Headers**: Authentication responses set `Cache-Control: no-store` and `Pragma: no-cache` to prevent reverse proxies or browser caches from storing tokens.
+- **Frontend Bundle & Browser Storage Hygiene (ADR-039)**:
+  - All `VITE_*` environment variables are embedded in public client bundles (`frontend/.env.example`) and must **never** contain API keys, passwords, or secrets.
+  - Browser `localStorage` holds only `kestrel.theme` and `kestrel.sidebar` UI preferences inside `try/catch`; authentication data never touches `localStorage` (access tokens remain in memory and refresh tokens in `HttpOnly` cookies, landing in Milestone 10b).
+  - Theme pre-initialization runs from static `public/theme-init.js` with zero inline scripts and zero third-party CDNs, preparing for strict CSP and edge security headers at the reverse proxy.
 
 ---
 
@@ -153,9 +157,10 @@ Kestrel uses a shared-database, shared-schema multi-tenancy model isolated at th
 | **API Keys & Ingest Privacy** | **Resolved** (Milestone 8) | `kst_` SHA-256 keys, shown once, `extra="forbid"` rejects prompt/response fields (ADR-032/033) | Milestone 8 |
 | **422 Validation Echo** | **Resolved** (Milestone 9a) | Global `RequestValidationError` handler strips `"input"`, `"ctx"`, `"url"` (ADR-034) | Milestone 9a |
 | **SDK Delivery Guarantee** | Accepted trade-off; in-memory bounded queue (`queue_size=1000`) drops newest when full and loses buffered events on crash/SIGKILL | Fail-safe design prioritizes host application availability over telemetry durability (ADR-035) | Milestone 9a |
+| **Frontend Storage & CSP Readiness** | **Resolved for Foundation** (Milestone 10a) | Zero tokens/secrets in `localStorage` or `VITE_*`; external `theme-init.js` & self-hosted fonts (ADR-039); CSP headers at Nginx proxy + auth flow in M10b | Milestone 10a / 10b / Deploy |
 | **Secret Scanning** | **Resolved** (Milestone 6) | In-repo `scripts/secret_scan.py` pre-push gate + Gitleaks action in CI (ADR-029) | Milestone 6 |
-| **Dependency Vulnerability Scanning** | **Resolved (Advisory in CI)** (Milestone 6) | `uv export` + `uvx pip-audit` advisory job in GitHub Actions CI (ADR-029) | Milestone 6 |
-| **CORS** | Restrictive default (same-origin) | Configured explicitly when frontend origin is scaffolded | Milestone 15/16 |
+| **Dependency Vulnerability Scanning** | **Resolved (Advisory in CI)** (Milestone 6) | `uv export` + `uvx pip-audit` advisory job in GitHub Actions CI + `npm audit --omit=dev` (ADR-029) | Milestone 6 / 10a |
+| **CORS** | Restrictive default (single origin via Vite `/api` proxy in dev, Nginx in prod) | Same-origin architecture removes cross-origin exposure (ADR-026) | Milestone 10a / 15 |
 | **CI Action Pinning** | Planned | Pin third-party GitHub Actions to full immutable commit SHAs | Future Milestone |
 | **Automated Dependency Updates** | Planned | Dependabot or Renovate for automated pull requests on vulnerable dependencies | Future Milestone |
 | **Self-Service Password Reset via Email**| Not yet implemented | Time-limited signed reset tokens dispatched via email service | Future Milestone |

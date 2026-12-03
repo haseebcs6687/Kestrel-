@@ -359,3 +359,34 @@
 - **Consequences**:
   - Breaking payload contract changes fail CI immediately before reaching `main`.
   - Clean separation of runtime dependencies is preserved while maintaining zero-drift verification.
+
+---
+
+## ADR-037: Frontend stack: Vite SPA, React, TypeScript strict, Tailwind with shadcn/ui, TanStack Query, Apache ECharts, self-hosted fonts, npm
+
+- **Status**: Accepted (2026-12-04)
+- **Context**: Kestrel requires a responsive, strictly typed observability console supporting high-contrast light/dark modes, accessible UI primitives, customizable telemetry charts, and reproducible CI builds without external CDN dependencies.
+- **Decision**: Scaffold `frontend/` with Vite 8, React 19, TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`), Tailwind CSS v4 (`@tailwindcss/vite`), copy-in `shadcn/ui` components under `src/components/ui/`, `react-router`, `@tanstack/react-query`, tree-shaken Apache ECharts (`line`, `bar`, `grid`, `tooltip`, `legend`, `CanvasRenderer`), self-hosted `@fontsource/ibm-plex-sans` (`latin` 400/500/600), and locked `npm` (`package-lock.json` + `.nvmrc` Node 24).
+- **Consequences**:
+  - Full control over accessible component markup (`Button`, `Card`, `Badge`) without third-party UI lock-in.
+  - Zero external font/CDN network calls in development or production bundles.
+
+---
+
+## ADR-038: Design tokens derive from the reference template's public look; no template code or assets are copied; contrast deviations are deliberate and documented
+
+- **Status**: Accepted (2026-12-04)
+- **Context**: Visual consistency with the Minia admin aesthetic (indigo `#5156be`, `"IBM Plex Sans"`, `250px`/`70px` layout proportions, `0.25rem` card radius, light/dark surface tones) must be achieved cleanly without copying licensed HTML, CSS, JS, images, or SVG assets, while meeting WCAG 2.1 AA contrast (`>= 4.5:1` text, `>= 3.0:1` focus rings).
+- **Decision**: Extract design values only into `frontend/src/styles/tokens.css`, adjust failing reference colors (`--secondary`, `--muted-foreground`, dark `--ring`, soft semantic badge text pairs) to verified WCAG AA shades documented in `docs/UI_SPEC.md`, and enforce zero hard-coded hex literals elsewhere in `src/` via automated Vitest checks.
+- **Consequences**:
+  - Guarantees clean IP separation, original `lucide-react` iconography, and mathematically enforced contrast compliance across both themes.
+
+---
+
+## ADR-039: Browser storage holds only theme and sidebar preferences; no authentication data; theme-init loads from an external file so no inline scripts are needed for a future CSP
+
+- **Status**: Accepted (2026-12-04)
+- **Context**: Persisting bearer JWTs or session tokens in `localStorage` exposes credentials to XSS, while inline `<script>` tags inside `index.html` conflict with strict `script-src 'self'` Content Security Policy rules at the reverse proxy.
+- **Decision**: Restrict `localStorage` usage strictly to `"kestrel.theme"` and `"kestrel.sidebar"` wrapped in `try/catch`, load `public/theme-init.js` via `<script src="/theme-init.js"></script>` in `<head>` to prevent theme flash on load without inline scripts, and reserve authentication tokens strictly for in-memory state + `HttpOnly` refresh cookies (Milestone 10b).
+- **Consequences**:
+  - Enables strict zero-inline-script CSP headers at Nginx deployment time with flicker-free initial theme rendering.

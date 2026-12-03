@@ -13,20 +13,20 @@
   - Milestone 6: GitHub Actions CI for backend: PostgreSQL 17 service container, uv sync, lint, migration drift check, pytest test suite, dual-layer secret scanning (in-repo script + Gitleaks), and advisory dependency vulnerability auditing (Tag: `m6-ci`).
   - Milestone 7: User management: admin user creation, read, update, workspace row lock concurrency protection on last active admin, admin password reset, self-service password change, and session revocation (Tag: `m7-user-management`).
   - Milestone 8: API keys and telemetry ingestion: `api_keys` and `usage_events` tables (migration `0004`), `kst_` keys hashed via SHA-256, `X-API-Key` auth, strict `POST /api/v1/ingest/events` with `ON CONFLICT DO NOTHING` idempotency, and `GET /api/v1/usage/events` feed (Tag: `m8-api-keys-ingest`).
-  - Milestone 9a: Standalone Python telemetry client SDK (`sdk/python/` `kestrel-client`), non-echoing 422 validation errors (ADR-034), contract test against real backend, and SDK CI job (Tag: `m9a-python-sdk`).
-- **Current Milestone**: Milestone 9a complete; preparing Milestone 9b.
+  - Milestone 9a: Standalone Python telemetry client SDK (`sdk/python/` `kestrel-client`), non-echoing 422 validation errors (ADR-034), contract test against real backend, and SDK CI job (Tag: `m9a-python-sdk`; reconciled Milestone 10a).
+  - Milestone 10a: Frontend foundation & design system (`frontend/` Vite + React + TypeScript strict + Tailwind v4 + shadcn/ui + self-hosted IBM Plex Sans + Apache ECharts + `/design-system` + `docs/UI_SPEC.md` + frontend CI job) (Tag: `m10a-frontend-foundation`).
+- **Current Milestone**: Milestone 10a complete (Milestone 9b remains ON HOLD pending the author's RAG app details).
 - **Known Bugs**: None.
-- **Next Action**: Milestone 9b (Instrument the author's RAG app with `kestrel-client` — requires the author's RAG app folder path and the LLM client library it uses; cannot run inside this repository's agent workspace alone).
+- **Next Action**: Milestone 10b — Frontend authentication views (`/login`), in-memory access token state, HttpOnly refresh cookie bootstrap, silent background refresh, and protected routes (or Milestone 9b once RAG app path/library/provider are supplied).
 
 ## Development Workflow
 - **Direct-to-Main**: Development proceeds directly on branch `main` using Conventional Commits. No feature branch overhead or pull request delays for solo implementation.
-- **Milestone Tags**: Each completed milestone is tagged on `main` (e.g. `m1-docker-postgres`, `m5-sessions-audit`, `m6-ci`, `m7-user-management`, `m8-api-keys-ingest`, `m9a-python-sdk`) to provide immutable rollback points.
+- **Milestone Tags**: Each completed milestone is tagged on `main` (e.g. `m6-ci`, `m7-user-management`, `m8-api-keys-ingest`, `m9a-python-sdk`, `m10a-frontend-foundation`) to provide immutable rollback points.
 - **Pre-Push Quality Gate**: Before pushing to `main`, all checks must pass:
-  1. `uv run ruff check .` and `uv run ruff format --check .` (from `backend/` and `sdk/python/`)
-  2. `uv run alembic check` (zero schema drift, from `backend/`)
-  3. `uv run pytest -ra` (against real PostgreSQL container in `backend/`, and mock tests in `sdk/python/`)
-  4. `python scripts/secret_scan.py` plus git grep for `POSTGRES_PASSWORD` and `JWT_SECRET_KEY` (from repo root)
-  5. `docker run --rm -v "${PWD}:/repo" ghcr.io/gitleaks/gitleaks:latest detect --source /repo --redact --no-banner` (from repo root, honouring `.gitleaksignore`)
+  1. From `frontend/`: `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test -- --run`, and `npm run build`
+  2. From `sdk/python/`: `uv run ruff check .`, `uv run ruff format --check .`, and `uv run pytest`
+  3. From `backend/`: `uv run ruff check .`, `uv run ruff format --check .`, `uv run alembic check`, and `uv run pytest -ra` (when backend changes)
+  4. From repo root: `python scripts/secret_scan.py`, literal git grep for `POSTGRES_PASSWORD` and `JWT_SECRET_KEY`, and `docker run --rm -v "${PWD}:/repo" ghcr.io/gitleaks/gitleaks:latest detect --source /repo --redact --no-banner`
 
 ## Architecture & Technology Summary
 1. Modular monolith architecture with a separate worker process sharing database models and code.

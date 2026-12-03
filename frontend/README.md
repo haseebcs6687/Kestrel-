@@ -1,32 +1,45 @@
-# React + TypeScript + Vite
+# Kestrel Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React + TypeScript + Vite single-page dashboard for **Kestrel AI Control Center**.
 
-Currently, two official plugins are available:
+## Commands
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Run all commands from `frontend/` (Node 24 pinned in `.nvmrc`):
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm ci                 # Install exact locked dependencies
+npm run dev            # Start Vite dev server at http://127.0.0.1:5173
+npm run lint           # ESLint (TypeScript, React Hooks, jsx-a11y)
+npm run format:check   # Prettier check
+npm run typecheck      # Strict TypeScript check (tsc -b --noEmit)
+npm test -- --run      # Vitest unit, token contrast, hex-scan, router, and axe a11y tests
+npm run build          # Production build to dist/ (tree-shakes /design-system)
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Viewing the Design System
+
+The interactive `/design-system` catalog renders only when `import.meta.env.DEV` is `true` and is excluded from production bundles.
+
+```bash
+cd frontend
+npm run dev
+```
+
+Open `http://127.0.0.1:5173/design-system`.
+
+## Structure
+
+- `public/theme-init.js` — external head script reading `localStorage["kestrel.theme"]` before paint (no inline scripts).
+- `src/styles/tokens.css` — canonical light (`:root`) and dark (`.dark`) CSS variables + reduced-motion rules.
+- `src/app/` — theme provider (`theme.tsx`), navigation registry (`nav.ts`), and route builder (`router.tsx`).
+- `src/components/ui/` — shadcn/ui copy-in primitives (`Button`, `Card`, `Badge`).
+- `src/components/layout/` — `AppShell`, `Sidebar`, `Topbar`, `PageHeader`.
+- `src/components/common/` — `DeltaBadge`, `StatCard`, `RangeTabs`, `SimpleTable`, `ProgressBarList`, `Skeleton`, `EmptyState`, `ErrorState`, `ThemeToggle`, `StatusDot`.
+- `src/components/charts/` — tree-shaken ECharts (`echarts.ts`, `useChartTheme.ts`, `Sparkline.tsx`, `ChartCard.tsx`).
+- `src/pages/` — `DashboardPage`, `NotFoundPage`, dev-only `DesignSystemPage`.
+
+## Adding Components & Design Rules
+
+- **Adding shadcn/ui components**: run `npx shadcn@latest add <component>` from `frontend/`, verify `@/lib/utils` imports, and style exclusively with semantic token utilities.
+- **Tokens rule**: all hex color literals belong strictly in `src/styles/tokens.css` (enforced by automated test in `src/test/tokens-and-config.test.ts`). Charts read runtime CSS custom properties via `useChartTheme`.
+- **Single-origin `/api` proxy**: `vite.config.ts` proxies `/api/*` to `http://127.0.0.1:8000` (`changeOrigin: true`). Leave `VITE_API_BASE_URL=` empty in local `.env` files, and never place secrets in `VITE_*` variables.

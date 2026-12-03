@@ -1,5 +1,24 @@
 # Implementation Log — Kestrel AI Control Center
 
+## 2026-12-04 — Milestone 10a: Frontend Foundation, Design System & Part 0 Reconciliations
+
+### Objectives
+- Part 0 — Milestone 9a Review Follow-Ups:
+  - Verified all existing release tag hashes against `git ls-remote --tags origin` and `git show-ref --tags`, confirming the earlier report hash differences were report-typing artifacts (fixed via `$env:TEMP\evidence\` redirection discipline).
+  - Reviewed `.github/workflows/ci.yml` diff against `21a8020` (strictly additive `sdk` job) and itemized every step of the CI run.
+  - Reconciled `kestrel-client` (`sdk/python/`) against the specification (`record()`, `usage_from_openai`, `usage_from_ollama`, `usage_from_gemini` with Gemini REST camelCase fallback + snake_case SDK attributes, tests with dict/object fakes, and 5-second exit delay limit in `sdk/python/README.md`).
+- Design Tokens & Specification (`docs/UI_SPEC.md`, `frontend/src/styles/tokens.css`):
+  - Extracted reference visual values cleanly into `$env:TEMP\minia\` without copying markup/assets/classes, then deleted `$env:TEMP\minia\`.
+  - Documented deliberate WCAG AA adjustments (secondary text `#5e6275`, light/dark muted foreground `#5f6368` / `#98a0a8`, dark focus ring `#858af0`, soft semantic badge pairs).
+- Frontend Scaffold, Components & Charts (`frontend/`):
+  - Scaffolded Vite 8 + React 19 + TypeScript strict (`noUncheckedIndexedAccess`) + Tailwind CSS v4 + shadcn/ui (`Button`, `Card`, `Badge`) + self-hosted `@fontsource/ibm-plex-sans` + Apache ECharts + TanStack Query + React Router.
+  - Implemented flicker-free external `public/theme-init.js`, `ThemeProvider`, `AppShell`, `Sidebar`, `Topbar`, `PageHeader`, `StatCard`, `DeltaBadge`, `RangeTabs`, `Sparkline`, `ChartCard`, `SimpleTable`, `ProgressBarList`, `EmptyState`, `ErrorState`, `StatusDot`, `Skeleton`, `DashboardPage`, `NotFoundPage`, and dev-only `DesignSystemPage` (`buildRoutes(import.meta.env.DEV)`).
+- Verification & CI:
+  - Added 18 Vitest tests across 6 files (theme, storage failures, sidebar/mobile Escape drawer, delta polarity, wrapping labels, arrow-key tabs, hex-scan guard, WCAG contrast calculation, `/api` proxy target, route exclusion, `vitest-axe` zero violations).
+  - Added `Frontend: lint, typecheck, tests, build` CI job to `.github/workflows/ci.yml` (`actionlint` exit 0), verified production bundle excludes `"Sample data"` and external URLs, and verified live `/api` Vite proxy against backend up (401) and stopped (502) with clean teardown.
+
+---
+
 ## 2026-12-04 — Milestone 9a: Python Client SDK (`kestrel-client`) & 422 Sanitization
 
 ### Objectives

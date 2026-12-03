@@ -4,22 +4,23 @@
 
 Kestrel AI Control Center is an observability and operations dashboard for LLM-powered applications. It tracks usage, token consumption, cost, latency, errors, provider health, and operational alerts across AI systems, providing engineering teams with centralized visibility and control over their LLM integrations.
 
-**Status: in development — Milestone 9a**
+**Status: in development — Milestone 10a**
 
 ## Tech Stack
 
 | Layer | Technologies |
 |---|---|
 | **Backend** | Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2.0 (sync), Alembic, PostgreSQL, Argon2id, PyJWT |
-| **Frontend** | React 18+, TypeScript, Vite, Tailwind CSS, shadcn/ui, TanStack Query, Apache ECharts |
+| **Frontend** | React 19, TypeScript (strict), Vite, Tailwind CSS v4, shadcn/ui, TanStack Query, Apache ECharts |
 | **Worker** | Python 3.13, APScheduler, httpx (async outbound) |
 | **Infrastructure & Ops** | Docker Compose, Nginx, Prometheus, Grafana, GitHub Actions |
-| **Testing** | pytest, Vitest, Playwright |
+| **Testing** | pytest, Vitest, Testing Library, vitest-axe, Playwright (planned) |
 
 ## Project Documentation
 
-- [Engineering Roadmap](docs/ROADMAP.md) — 19-milestone phased breakdown and architecture philosophy.
+- [Engineering Roadmap](docs/ROADMAP.md) — Phased milestone breakdown and architecture philosophy.
 - [Product Requirements Document (PRD)](docs/PRD.md) — Product vision, user roles, functional and non-functional requirements.
+- [UI & Design System Specification](docs/UI_SPEC.md) — Tokens, WCAG contrast pairs, layout shell, components, and chart conventions.
 - [System Architecture](docs/ARCHITECTURE.md) — Process topology, architectural invariants, backend modules, and provider adapter design.
 - [Security Architecture & Policies](docs/SECURITY.md) — Authentication architecture, Argon2id, JWT token claims, session rotation, audit logging, and tenant isolation.
 - [Database Schema Design](docs/DATABASE_SCHEMA.md) — Catalog of 12 relational tables, conventions, constraints, and Mermaid ERD.
@@ -33,23 +34,37 @@ Kestrel AI Control Center is an observability and operations dashboard for LLM-p
 
 ## Implementation Status
 
-**Implemented**: Repository skeleton, documentation system, Docker Compose PostgreSQL 17 development environment, FastAPI backend skeleton with configuration, structured logging, request-ID middleware, database connection module, `/health` and `/health/ready` probes, database schema design, Alembic migrations (`0001`–`0004`), SQLAlchemy 2.0 `workspaces`, `users`, `refresh_tokens`, canonical `audit_logs`, `api_keys`, and `usage_events` models, Argon2id password hashing, JWT bearer token authentication, HttpOnly refresh token rotation with reuse detection, `/api/v1/auth/*` (including `/change-password`), user management module (`/api/v1/users*`) with workspace row lock concurrency protection, API key management (`/api/v1/api-keys*`), telemetry ingestion endpoint (`POST /api/v1/ingest/events`), usage event feed (`GET /api/v1/usage/events`), `/api/v1/audit-logs`, sanitized 422 validation errors omitting submitted inputs, Python client SDK (`sdk/python/` `kestrel-client`) with contract tests against the live backend, and GitHub Actions CI workflow. Tested with 196 backend tests (including contract test) and 20 SDK tests.
+**Implemented**: Repository skeleton, documentation system, Docker Compose PostgreSQL 17 development environment, FastAPI backend skeleton with configuration, structured logging, request-ID middleware, database connection module, `/health` and `/health/ready` probes, database schema design, Alembic migrations (`0001`–`0004`), SQLAlchemy 2.0 `workspaces`, `users`, `refresh_tokens`, canonical `audit_logs`, `api_keys`, and `usage_events` models, Argon2id password hashing, JWT bearer token authentication, HttpOnly refresh token rotation with reuse detection, `/api/v1/auth/*` (including `/change-password`), user management module (`/api/v1/users*`) with workspace row lock concurrency protection, API key management (`/api/v1/api-keys*`), telemetry ingestion endpoint (`POST /api/v1/ingest/events`), usage event feed (`GET /api/v1/usage/events`), `/api/v1/audit-logs`, sanitized 422 validation errors omitting submitted inputs, Python client SDK (`sdk/python/` `kestrel-client`) with contract tests against the live backend, Vite + React + TypeScript frontend foundation (`frontend/`) with WCAG AA light/dark tokens, layout shell, base UI/chart components, dev-only `/design-system` page, and GitHub Actions CI workflow. Tested with 196 backend tests, 20 SDK tests, and 18 frontend Vitest tests.
+
+## Frontend
+
+The Kestrel SPA lives in [`frontend/`](frontend/README.md). Start locally with `cd frontend && npm run dev` (serves at `http://127.0.0.1:5173` and proxies `/api` to `http://127.0.0.1:8000`; dev-only design system showcase at `/design-system`).
 
 ## Python Client SDK
 
-The `kestrel-client` SDK lives in [`sdk/python/`](sdk/python/README.md). It provides fail-safe, non-blocking context tracking (`track()`), manual recording (`record()`), provider response usage extractors, bounded background queueing with idempotent retries, and zero prompt/response transmission.
+The `kestrel-client` SDK lives in [`sdk/python/`](sdk/python/README.md). It provides fail-safe, non-blocking context tracking (`track()`), manual recording (`record()`), provider response usage extractors (`usage_from_openai`, `usage_from_ollama`, `usage_from_gemini`, `estimate_tokens`), bounded background queueing with idempotent retries, and zero prompt/response transmission.
 
 ## Continuous Integration
 
 Every push to `main` and pull request triggers automated CI checks defined in [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
 1. **Backend (`backend`)**: Runs on Ubuntu with a real PostgreSQL 17 service container. Performs `uv run ruff check .`, `uv run ruff format --check .`, `uv run alembic upgrade head`, `uv run alembic check` (schema drift detection), and `uv run pytest -ra` (196 tests including SDK contract test).
 2. **SDK (`sdk`)**: Runs inside `sdk/python/` performing `uv sync --locked`, `uv run ruff check .`, `uv run ruff format --check .`, and `uv run pytest -ra` (20 tests).
-3. **Secret Scan (`secrets`)**: Full repository scan using the in-repo script `scripts/secret_scan.py` followed by `gitleaks/gitleaks-action@v3`.
-4. **Dependency Audit (`dependency-audit`)**: Exports locked dependencies and runs `pip-audit` via `uvx` (advisory, non-blocking).
+3. **Frontend (`frontend`)**: Runs inside `frontend/` (Node 24 from `.nvmrc`) performing `npm ci`, `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test -- --run` (18 tests), and `npm run build`.
+4. **Secret Scan (`secrets`)**: Full repository scan using the in-repo script `scripts/secret_scan.py` followed by `gitleaks/gitleaks-action@v3`.
+5. **Dependency Audit (`dependency-audit`)**: Exports locked dependencies and runs `pip-audit` via `uvx` (advisory, non-blocking).
 
 ### Running Pre-Push Checks Locally
 Run the exact quality gate locally before committing or pushing:
 ```bash
+# Frontend checks
+cd frontend
+npm run lint
+npm run format:check
+npm run typecheck
+npm test -- --run
+npm run build
+cd ..
+
 # Backend checks
 cd backend
 uv run ruff check .
