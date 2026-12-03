@@ -330,6 +330,41 @@ def test_audit_log_order_newest_first(auth_client: TestClient, db_session: Sessi
     assert actions[:3] == ["order.step.2", "order.step.1", "order.step.0"]
 
 
+def test_audit_log_order_tie_created_at_newest_first(
+    auth_client: TestClient, db_session: Session
+) -> None:
+    """Verify rows sharing created_at in one transaction order newest-first by id DESC."""
+    workspace, admin = _create_workspace_and_user(db_session, email="tie_order@example.com")
+
+    rows = []
+    for i in range(3):
+        rows.append(
+            audit_service.record(
+                db_session,
+                workspace_id=workspace.id,
+                action=f"tie.step.{i}",
+                target_type="step",
+            )
+        )
+    db_session.flush()
+
+    # In PostgreSQL, now() returns the start time of the current transaction,
+    # so all rows inserted in the same transaction share an identical created_at.
+    assert rows[0].created_at == rows[1].created_at == rows[2].created_at
+    assert rows[0].id < rows[1].id < rows[2].id
+
+    token, _ = create_access_token(admin.id)
+    resp = auth_client.get(
+        "/api/v1/audit-logs?limit=10",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert resp.status_code == 200
+    items = resp.json()
+    tie_items = [item for item in items if item["action"].startswith("tie.step.")]
+    assert [item["action"] for item in tie_items] == ["tie.step.2", "tie.step.1", "tie.step.0"]
+    assert [item["id"] for item in tie_items] == [rows[2].id, rows[1].id, rows[0].id]
+
+
 def test_register_with_64_char_request_id(auth_client: TestClient, db_session: Session) -> None:
     """Verify registration with 64-character valid X-Request-ID stores the full ID."""
     req_id_64 = "A" * 32 + "_" + "B" * 29 + "-1"

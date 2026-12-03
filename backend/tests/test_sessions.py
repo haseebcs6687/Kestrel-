@@ -643,3 +643,303 @@ def test_revoke_all_user_tokens(db_session: Session) -> None:
     assert len(u2_tokens) == 2
     for t in u2_tokens:
         assert t.revoked_at is None
+
+
+def test_refresh_after_logout_no_reuse_audit(auth_client: TestClient, db_session: Session) -> None:
+    """Replaying a cookie revoked by logout returns 401 with no reuse audit or extra revocations."""
+    ws, user = _create_user(db_session, "logout_replay@example.com")
+    db_session.commit()
+
+    # Session 1
+    r1 = auth_client.post(
+        "/api/v1/auth/login",
+        json={"email": "logout_replay@example.com", "password": "SuperSecretPassword123!"},
+    )
+    assert r1.status_code == 200
+    tok1 = r1.cookies.get(REFRESH_COOKIE_NAME)
+    assert tok1 is not None
+
+    # Session 2
+    r2 = auth_client.post(
+        "/api/v1/auth/login",
+        json={"email": "logout_replay@example.com", "password": "SuperSecretPassword123!"},
+    )
+    assert r2.status_code == 200
+    tok2 = r2.cookies.get(REFRESH_COOKIE_NAME)
+    assert tok2 is not None
+
+    # Logout Session 1
+    auth_client.cookies.set(REFRESH_COOKIE_NAME, tok1, path=REFRESH_COOKIE_PATH)
+    logout_resp = auth_client.post(
+        "/api/v1/auth/logout",
+        headers={CSRF_HEADER_NAME: CSRF_HEADER_VALUE},
+    )
+    assert logout_resp.status_code == 204
+
+    # Replay Session 1's old cookie
+    auth_client.cookies.set(REFRESH_COOKIE_NAME, tok1, path=REFRESH_COOKIE_PATH)
+    replay_resp = auth_client.post(
+        "/api/v1/auth/refresh",
+        headers={CSRF_HEADER_NAME: CSRF_HEADER_VALUE},
+    )
+    assert replay_resp.status_code == 401
+
+    reuse_rows = db_session.scalars(
+        select(AuditLog).where(
+            AuditLog.workspace_id == ws.id,
+            AuditLog.action == "auth.refresh_reuse_detected",
+        )
+    ).all()
+    assert len(reuse_rows) == 0
+
+    tok2_row = db_session.scalar(
+        select(RefreshToken).where(RefreshToken.token_hash == hash_refresh_token(tok2))
+    )
+    assert tok2_row is not None
+    assert tok2_row.revoked_at is None
+
+
+def test_refresh_after_deactivation_no_reuse_audit(
+    auth_client: TestClient, db_session: Session
+) -> None:
+    """Replaying a cookie after deactivation returns 401 with no reuse audit or extra revokes."""
+    from app.modules.auth.security import create_access_token
+    from app.modules.auth.sessions import issue_refresh_token
+
+    ws, admin = _create_user(db_session, "deact_admin@example.com", role=Role.ADMIN.value)
+    viewer = User(
+        workspace_id=ws.id,
+        email="deact_viewer@example.com",
+        password_hash=hash_password("SuperSecretPassword123!"),
+        role=Role.VIEWER.value,
+        is_active=True,
+    )
+    db_session.add(viewer)
+    db_session.flush()
+    _, admin_tok = issue_refresh_token(db_session, user=admin, workspace_id=ws.id)
+    db_session.commit()
+
+    # Viewer logs in
+    v_login = auth_client.post(
+        "/api/v1/auth/login",
+        json={"email": "deact_viewer@example.com", "password": "SuperSecretPassword123!"},
+    )
+    assert v_login.status_code == 200
+    v_cookie = v_login.cookies.get(REFRESH_COOKIE_NAME)
+    assert v_cookie is not None
+
+    # Admin deactivates viewer
+    admin_jwt, _ = create_access_token(admin.id)
+    patch_resp = auth_client.patch(
+        f"/api/v1/users/{viewer.id}",
+        json={"is_active": False},
+        headers={"Authorization": f"Bearer {admin_jwt}"},
+    )
+    assert patch_resp.status_code == 200
+
+    # Viewer attempts refresh with old cookie
+    auth_client.cookies.set(REFRESH_COOKIE_NAME, v_cookie, path=REFRESH_COOKIE_PATH)
+    replay_resp = auth_client.post(
+        "/api/v1/auth/refresh",
+        headers={CSRF_HEADER_NAME: CSRF_HEADER_VALUE},
+    )
+    assert replay_resp.status_code == 401
+
+    reuse_rows = db_session.scalars(
+        select(AuditLog).where(
+            AuditLog.workspace_id == ws.id,
+            AuditLog.action == "auth.refresh_reuse_detected",
+        )
+    ).all()
+    assert len(reuse_rows) == 0
+
+    db_session.refresh(admin_tok)
+    assert admin_tok.revoked_at is None
+
+
+def test_refresh_after_admin_password_reset_no_reuse_audit(
+    auth_client: TestClient, db_session: Session
+) -> None:
+    """Replaying old cookie after admin password reset returns 401 with no reuse audit."""
+    from app.modules.auth.security import create_access_token
+
+    ws, admin = _create_user(db_session, "reset_admin@example.com", role=Role.ADMIN.value)
+    viewer = User(
+        workspace_id=ws.id,
+        email="reset_viewer@example.com",
+        password_hash=hash_password("InitialViewerPass123!"),
+        role=Role.VIEWER.value,
+        is_active=True,
+    )
+    db_session.add(viewer)
+    db_session.commit()
+
+    # Viewer logs in with old password
+    v_login = auth_client.post(
+        "/api/v1/auth/login",
+        json={"email": "reset_viewer@example.com", "password": "InitialViewerPass123!"},
+    )
+    assert v_login.status_code == 200
+    old_cookie = v_login.cookies.get(REFRESH_COOKIE_NAME)
+    assert old_cookie is not None
+
+    # Admin resets viewer's password
+    admin_jwt, _ = create_access_token(admin.id)
+    reset_resp = auth_client.put(
+        f"/api/v1/users/{viewer.id}/password",
+        json={"new_password": "ResetViewerPass1234!"},
+        headers={"Authorization": f"Bearer {admin_jwt}"},
+    )
+    assert reset_resp.status_code == 204
+
+    # Viewer logs in again with new password -> Session 2
+    v_login_new = auth_client.post(
+        "/api/v1/auth/login",
+        json={"email": "reset_viewer@example.com", "password": "ResetViewerPass1234!"},
+    )
+    assert v_login_new.status_code == 200
+    new_cookie = v_login_new.cookies.get(REFRESH_COOKIE_NAME)
+    assert new_cookie is not None
+
+    # Replay old cookie
+    auth_client.cookies.set(REFRESH_COOKIE_NAME, old_cookie, path=REFRESH_COOKIE_PATH)
+    replay_resp = auth_client.post(
+        "/api/v1/auth/refresh",
+        headers={CSRF_HEADER_NAME: CSRF_HEADER_VALUE},
+    )
+    assert replay_resp.status_code == 401
+
+    reuse_rows = db_session.scalars(
+        select(AuditLog).where(
+            AuditLog.workspace_id == ws.id,
+            AuditLog.action == "auth.refresh_reuse_detected",
+        )
+    ).all()
+    assert len(reuse_rows) == 0
+
+    new_tok_row = db_session.scalar(
+        select(RefreshToken).where(RefreshToken.token_hash == hash_refresh_token(new_cookie))
+    )
+    assert new_tok_row is not None
+    assert new_tok_row.revoked_at is None
+
+
+def test_refresh_after_self_password_change_no_reuse_audit(
+    auth_client: TestClient, db_session: Session
+) -> None:
+    """Replaying old cookie after self password change returns 401 with no reuse audit."""
+    ws, user = _create_user(db_session, "self_pw_replay@example.com")
+    db_session.commit()
+
+    login_1 = auth_client.post(
+        "/api/v1/auth/login",
+        json={"email": "self_pw_replay@example.com", "password": "SuperSecretPassword123!"},
+    )
+    assert login_1.status_code == 200
+    access_jwt = login_1.json()["access_token"]
+    old_cookie = login_1.cookies.get(REFRESH_COOKIE_NAME)
+    assert old_cookie is not None
+
+    chg_resp = auth_client.post(
+        "/api/v1/auth/change-password",
+        json={
+            "current_password": "SuperSecretPassword123!",
+            "new_password": "BrandNewPassword1234!",
+        },
+        headers={"Authorization": f"Bearer {access_jwt}"},
+    )
+    assert chg_resp.status_code == 204
+
+    login_2 = auth_client.post(
+        "/api/v1/auth/login",
+        json={"email": "self_pw_replay@example.com", "password": "BrandNewPassword1234!"},
+    )
+    assert login_2.status_code == 200
+    new_cookie = login_2.cookies.get(REFRESH_COOKIE_NAME)
+    assert new_cookie is not None
+
+    auth_client.cookies.set(REFRESH_COOKIE_NAME, old_cookie, path=REFRESH_COOKIE_PATH)
+    replay_resp = auth_client.post(
+        "/api/v1/auth/refresh",
+        headers={CSRF_HEADER_NAME: CSRF_HEADER_VALUE},
+    )
+    assert replay_resp.status_code == 401
+
+    reuse_rows = db_session.scalars(
+        select(AuditLog).where(
+            AuditLog.workspace_id == ws.id,
+            AuditLog.action == "auth.refresh_reuse_detected",
+        )
+    ).all()
+    assert len(reuse_rows) == 0
+
+    new_tok_row = db_session.scalar(
+        select(RefreshToken).where(RefreshToken.token_hash == hash_refresh_token(new_cookie))
+    )
+    assert new_tok_row is not None
+    assert new_tok_row.revoked_at is None
+
+
+def test_rotated_token_replay_triggers_reuse_detection(
+    auth_client: TestClient, db_session: Session
+) -> None:
+    """Replaying a rotated token revokes entire family and records exactly one reuse audit row."""
+    ws, user = _create_user(db_session, "positive_reuse@example.com")
+    db_session.commit()
+
+    # Session 1
+    login_1 = auth_client.post(
+        "/api/v1/auth/login",
+        json={"email": "positive_reuse@example.com", "password": "SuperSecretPassword123!"},
+    )
+    tok1_old = login_1.cookies.get(REFRESH_COOKIE_NAME)
+    assert tok1_old is not None
+
+    # Session 2 (independent family)
+    login_2 = auth_client.post(
+        "/api/v1/auth/login",
+        json={"email": "positive_reuse@example.com", "password": "SuperSecretPassword123!"},
+    )
+    tok2_other = login_2.cookies.get(REFRESH_COOKIE_NAME)
+    assert tok2_other is not None
+
+    # Rotate Session 1 once
+    auth_client.cookies.set(REFRESH_COOKIE_NAME, tok1_old, path=REFRESH_COOKIE_PATH)
+    rot_resp = auth_client.post(
+        "/api/v1/auth/refresh",
+        headers={CSRF_HEADER_NAME: CSRF_HEADER_VALUE},
+    )
+    assert rot_resp.status_code == 200
+    tok1_new = rot_resp.cookies.get(REFRESH_COOKIE_NAME)
+    assert tok1_new is not None
+
+    # Replay OLD tok1_old
+    auth_client.cookies.set(REFRESH_COOKIE_NAME, tok1_old, path=REFRESH_COOKIE_PATH)
+    replay_resp = auth_client.post(
+        "/api/v1/auth/refresh",
+        headers={CSRF_HEADER_NAME: CSRF_HEADER_VALUE},
+    )
+    assert replay_resp.status_code == 401
+
+    old_row = db_session.scalar(
+        select(RefreshToken).where(RefreshToken.token_hash == hash_refresh_token(tok1_old))
+    )
+    new_row = db_session.scalar(
+        select(RefreshToken).where(RefreshToken.token_hash == hash_refresh_token(tok1_new))
+    )
+    other_row = db_session.scalar(
+        select(RefreshToken).where(RefreshToken.token_hash == hash_refresh_token(tok2_other))
+    )
+    assert old_row is not None and new_row is not None and other_row is not None
+    assert old_row.revoked_at is not None
+    assert old_row.replaced_by_id == new_row.id
+    assert new_row.revoked_at is not None
+    assert other_row.revoked_at is None
+
+    reuse_rows = db_session.scalars(
+        select(AuditLog).where(
+            AuditLog.workspace_id == ws.id,
+            AuditLog.action == "auth.refresh_reuse_detected",
+        )
+    ).all()
+    assert len(reuse_rows) == 1

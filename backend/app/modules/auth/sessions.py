@@ -93,7 +93,10 @@ def rotate_refresh_token(
         raise InvalidRefreshToken("Token not found")
 
     if token.is_revoked:
-        # REUSE DETECTED: Immediately invalidate entire family
+        if token.replaced_by_id is None:
+            raise InvalidRefreshToken("Token revoked")
+
+        # REUSE DETECTED: Immediately invalidate entire family (only for rotated tokens)
         now = datetime.now(UTC)
         db.execute(
             update(RefreshToken)
