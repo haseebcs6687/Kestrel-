@@ -1,5 +1,5 @@
 // Module-level in-memory access token store.
-// Never write access tokens to localStorage, sessionStorage, indexedDB, cookies, URLs, DOM, or logs.
+// Never write access tokens to browser storage, cookies, URLs, the DOM, or logs.
 
 type TokenListener = (token: string | null) => void;
 
