@@ -118,3 +118,34 @@ jobs:
       - name: Audit dependencies with pip-audit (advisory)
         run: uvx pip-audit --no-deps --disable-pip -r requirements.txt
         working-directory: backend
+
+  sdk:
+    name: "SDK: lint and tests"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: sdk/python
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: "sdk/python/uv.lock"
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Ruff lint check
+        run: uv run ruff check .
+
+      - name: Ruff format check
+        run: uv run ruff format --check .
+
+      - name: Run SDK test suite
+        run: uv run pytest -ra
