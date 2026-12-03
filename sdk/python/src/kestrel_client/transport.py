@@ -53,6 +53,8 @@ class Transport:
         self._failed = 0
         self._auth_disabled = False
         self._closed = False
+        self._abandoned = False
+        self._stop_event = threading.Event()
         self._last_4xx_warn_ts: float = -1000.0
 
         self._queue: queue.Queue[dict[str, Any] | None] | None = None
@@ -119,14 +121,29 @@ class Transport:
         self.flush(timeout=5.0)
         with self._lock:
             self._closed = True
+            self._stop_event.set()
+            if self._queue is not None:
+                while True:
+                    try:
+                        leftover = self._queue.get_nowait()
+                    except queue.Empty:
+                        break
+                    if leftover is not None:
+                        self._failed += 1
+                        self._pending = max(0, self._pending - 1)
 
         if self._thread is not None and self._queue is not None:
             try:
                 self._queue.put_nowait(None)
             except queue.Full:
-                # Drain one slot or allow join timeout
                 pass
-            self._thread.join(timeout=1.0)
+            self._thread.join(timeout=3.0)
+            if self._thread.is_alive():
+                with self._lock:
+                    self._abandoned = True
+                    if self._pending > 0:
+                        self._failed += self._pending
+                        self._pending = 0
 
         if self._owns_client:
             try:
@@ -174,14 +191,20 @@ class Transport:
 
         headers = {"X-API-Key": self._api_key}
         for attempt in range(self._max_retries + 1):
+            if self._stop_event.is_set():
+                with self._lock:
+                    if not self._abandoned:
+                        self._failed += 1
+                return
             try:
                 resp = self._client.post(self._endpoint, json=payload, headers=headers)
             except Exception as exc:
-                if attempt < self._max_retries:
+                if attempt < self._max_retries and not self._stop_event.is_set():
                     self._backoff_sleep(attempt)
                     continue
                 with self._lock:
-                    self._failed += 1
+                    if not self._abandoned:
+                        self._failed += 1
                 logger.debug("Ingest network error after retries: %s", type(exc).__name__)
                 return
 
@@ -195,33 +218,41 @@ class Transport:
                 with self._lock:
                     should_log = not self._auth_disabled
                     self._auth_disabled = True
-                    self._failed += 1
+                    if not self._abandoned:
+                        self._failed += 1
                 if should_log:
                     logger.warning("authentication failed, Kestrel telemetry disabled")
                 return
 
             if code == 429 or code >= 500:
-                if attempt < self._max_retries:
+                if attempt < self._max_retries and not self._stop_event.is_set():
                     self._backoff_sleep(attempt)
                     continue
                 with self._lock:
-                    self._failed += 1
+                    if not self._abandoned:
+                        self._failed += 1
                 logger.debug("Ingest failed with status %d after retries", code)
                 return
 
             # 4xx (including 422) -> drop without retrying
             with self._lock:
-                self._failed += 1
+                if not self._abandoned:
+                    self._failed += 1
             self._log_4xx_rate_limited(resp)
             return
 
     def _backoff_sleep(self, attempt: int) -> None:
         if self._backoff_base <= 0:
-            self._sleep(0.0)
-            return
-        base = self._backoff_base * (2**attempt)
-        jitter = random.uniform(0.0, 0.25 * base)  # noqa: S311
-        self._sleep(base + jitter)
+            delay = 0.0
+        else:
+            base = self._backoff_base * (2**attempt)
+            jitter = random.uniform(0.0, 0.25 * base)  # noqa: S311
+            delay = base + jitter
+
+        if self._sleep is time.sleep:
+            self._stop_event.wait(timeout=delay)
+        else:
+            self._sleep(delay)
 
     def _log_4xx_rate_limited(self, resp: httpx.Response) -> None:
         now = time.monotonic()
