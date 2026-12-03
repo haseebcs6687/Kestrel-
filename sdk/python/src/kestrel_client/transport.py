@@ -82,7 +82,8 @@ class Transport:
             self._dispatch_and_complete(payload)
             return
 
-        assert self._queue is not None
+        if self._queue is None:
+            return
         try:
             with self._lock:
                 self._queue.put_nowait(payload)
@@ -144,7 +145,8 @@ class Transport:
             }
 
     def _worker_loop(self) -> None:
-        assert self._queue is not None
+        if self._queue is None:
+            return
         while True:
             item = self._queue.get()
             if item is None:

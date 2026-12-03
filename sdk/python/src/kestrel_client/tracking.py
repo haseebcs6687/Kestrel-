@@ -13,7 +13,7 @@ class Call:
     def __init__(self) -> None:
         self._input_tokens: int = 0
         self._output_tokens: int = 0
-        self._token_source: str = "estimated"
+        self._token_source: str = "estimated"  # noqa: S105
         self._usage_set: bool = False
 
     def set_usage(
@@ -36,5 +36,5 @@ class Call:
         """Estimate tokens locally without storing or sending any prompt/completion text."""
         self._input_tokens = estimate_tokens(prompt_text)
         self._output_tokens = estimate_tokens(completion_text)
-        self._token_source = "estimated"
+        self._token_source = "estimated"  # noqa: S105
         self._usage_set = True

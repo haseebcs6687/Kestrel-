@@ -182,7 +182,7 @@ class KestrelClient:
         latency_ms: int,
         status: str = "success",
         error_type: str | None = None,
-        token_source: str = "measured",
+        token_source: str = "measured",  # noqa: S107
         occurred_at: datetime | None = None,
         app_name: str | None = None,
     ) -> None:
