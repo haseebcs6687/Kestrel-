@@ -7,6 +7,8 @@ from fastapi.responses import JSONResponse
 from app.core.config import Settings, get_settings
 from app.core.logging import setup_logging
 from app.core.middleware import RequestIdAndLoggingMiddleware
+from app.modules.analytics.queries import AnalyticsTimeout
+from app.modules.analytics.router import router as analytics_router
 from app.modules.api_keys.router import router as api_keys_router
 from app.modules.api_keys.service import ApiKeyLimitError, ApiKeyNotFound
 from app.modules.audit.router import router as audit_router
@@ -154,6 +156,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             content={"detail": "A price for this model and date already exists"},
         )
 
+    @app.exception_handler(AnalyticsTimeout)
+    def analytics_timeout_handler(request: Request, exc: AnalyticsTimeout) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"detail": "Analytics query timed out"},
+        )
+
     app.add_middleware(RequestIdAndLoggingMiddleware)
 
     # Unversioned infrastructure probes (ADR-014)
@@ -166,6 +175,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ingest_router, prefix="/api/v1")
     app.include_router(usage_router, prefix="/api/v1")
     app.include_router(pricing_router, prefix="/api/v1")
+    app.include_router(analytics_router, prefix="/api/v1")
     app.include_router(audit_router, prefix="/api/v1")
 
     return app
