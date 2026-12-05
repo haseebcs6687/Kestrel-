@@ -22,6 +22,8 @@ from app.modules.auth.service import (
 from app.modules.auth.sessions import InvalidRefreshToken, RefreshTokenReused
 from app.modules.ingest.router import router as ingest_router
 from app.modules.platform.router import router as platform_router
+from app.modules.pricing.router import router as pricing_router
+from app.modules.pricing.service import DuplicatePriceError
 from app.modules.usage.router import router as usage_router
 from app.modules.users.router import router as users_router
 from app.modules.users.service import LastAdminError, UserNotFound
@@ -145,6 +147,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             content={"detail": "API key limit reached"},
         )
 
+    @app.exception_handler(DuplicatePriceError)
+    def duplicate_price_error_handler(request: Request, exc: DuplicatePriceError) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content={"detail": "A price for this model and date already exists"},
+        )
+
     app.add_middleware(RequestIdAndLoggingMiddleware)
 
     # Unversioned infrastructure probes (ADR-014)
@@ -156,6 +165,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(api_keys_router, prefix="/api/v1")
     app.include_router(ingest_router, prefix="/api/v1")
     app.include_router(usage_router, prefix="/api/v1")
+    app.include_router(pricing_router, prefix="/api/v1")
     app.include_router(audit_router, prefix="/api/v1")
 
     return app
