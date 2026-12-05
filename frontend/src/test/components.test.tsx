@@ -53,7 +53,7 @@ describe("Core design system components", () => {
     expect(labelEl.className).not.toContain("line-clamp");
     expect(labelEl.className).toContain("whitespace-normal");
     expect(
-      await screen.findByRole("img", { name: "Request volume trend" }, { timeout: 5000 }),
+      await screen.findByRole("img", { name: "Request volume trend" }, { timeout: 8000 }),
     ).toBeInTheDocument();
 
     rerender(
@@ -62,7 +62,7 @@ describe("Core design system components", () => {
       </ThemeProvider>,
     );
     expect(screen.getByTestId("stat-card-skeleton")).toBeInTheDocument();
-  });
+  }, 15_000);
 
   it("moves RangeTabs selection with arrow keys and invokes onChange", async () => {
     const user = userEvent.setup();

@@ -82,6 +82,8 @@ describe("Route guards, safeNextPath, Login/Register pages, UserMenu, and access
           return jsonResponse({ access_token: "ok_tok", token_type: "bearer", expires_in: 900 });
         }
         if (url.endsWith("/api/v1/auth/me")) return jsonResponse(SAMPLE_ME);
+        if (url.includes("/api/v1/usage/events")) return jsonResponse([]);
+        if (url.includes("/api/v1/analytics/")) return jsonResponse({}, 404);
         throw new Error(`Unexpected ${url}`);
       }),
     );
@@ -96,9 +98,8 @@ describe("Route guards, safeNextPath, Login/Register pages, UserMenu, and access
     await user.type(screen.getByLabelText("Password"), "ValidPassword123!");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 
-    expect(
-      await screen.findByText(/Welcome, admin@example\.com — Kestrel Labs/),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Dashboard", level: 1 })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/dashboard");
     expect(router.state.location.pathname).toBe("/dashboard");
   });
 
@@ -245,11 +246,13 @@ describe("Route guards, safeNextPath, Login/Register pages, UserMenu, and access
           return jsonResponse({ access_token: "reg_tok", token_type: "bearer", expires_in: 900 });
         }
         if (url.endsWith("/api/v1/auth/me")) return jsonResponse(SAMPLE_ME);
+        if (url.includes("/api/v1/usage/events")) return jsonResponse([]);
+        if (url.includes("/api/v1/analytics/")) return jsonResponse({}, 404);
         return jsonResponse({}, 401);
       }),
     );
     await user.click(screen.getByRole("button", { name: "Create account" }));
-    expect(await screen.findByText(/Welcome, admin@example\.com/)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Dashboard", level: 1 })).toBeInTheDocument();
   });
 
   it("UserMenu displays email/workspace/role, closes on Escape restoring focus, signs out, and passes axe", async () => {
