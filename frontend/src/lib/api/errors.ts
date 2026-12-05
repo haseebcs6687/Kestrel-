@@ -1,4 +1,4 @@
-export type ApiErrorKind = "network" | "http";
+export type ApiErrorKind = "network" | "http" | "contract";
 
 export class ApiError extends Error {
   readonly status: number | null;
@@ -29,3 +29,4 @@ export class RefreshUnavailableError extends Error {
 export const SAFE_NETWORK_ERROR_MESSAGE =
   "Can't reach the server. Check your connection and try again.";
 export const SAFE_SERVER_ERROR_MESSAGE = "Something went wrong on our side. Please try again.";
+export const SAFE_CONTRACT_ERROR_MESSAGE = "Unexpected response from the server.";

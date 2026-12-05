@@ -1,6 +1,7 @@
 export {
   ApiError,
   RefreshUnavailableError,
+  SAFE_CONTRACT_ERROR_MESSAGE,
   SAFE_NETWORK_ERROR_MESSAGE,
   SAFE_SERVER_ERROR_MESSAGE,
   type ApiErrorKind,

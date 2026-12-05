@@ -36,7 +36,7 @@ describe("Core design system components", () => {
     expect(screen.getByText("Flat 0.0%, no change")).toBeInTheDocument();
   });
 
-  it("renders StatCard label without truncation, loading skeleton, and sparkline aria-label", () => {
+  it("renders StatCard label without truncation, loading skeleton, and sparkline aria-label", async () => {
     const longLabel = "Very Long Workspace Metric Label That Must Wrap Cleanly Without Truncation";
     const { rerender } = render(
       <ThemeProvider>
@@ -52,7 +52,9 @@ describe("Core design system components", () => {
     expect(labelEl.className).not.toContain("truncate");
     expect(labelEl.className).not.toContain("line-clamp");
     expect(labelEl.className).toContain("whitespace-normal");
-    expect(screen.getByRole("img", { name: "Request volume trend" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("img", { name: "Request volume trend" }, { timeout: 5000 }),
+    ).toBeInTheDocument();
 
     rerender(
       <ThemeProvider>

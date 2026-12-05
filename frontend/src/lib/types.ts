@@ -70,3 +70,187 @@ export interface ValidationErrorDetailItem {
 export interface ApiErrorBody {
   detail?: string | ValidationErrorDetailItem[];
 }
+
+/** backend/app/modules/analytics/schemas.py -> AnalyticsPeriod */
+export interface AnalyticsPeriod {
+  from: string;
+  to: string;
+}
+
+/** backend/app/modules/analytics/schemas.py -> AnalyticsFilterEcho */
+export interface AnalyticsFilterEcho {
+  provider: string | null;
+  model: string | null;
+  app_name: string | null;
+}
+
+/** backend/app/modules/analytics/schemas.py -> SummaryMetrics */
+export interface SummaryMetrics {
+  requests: number;
+  errors: number;
+  error_rate: number;
+  input_tokens: number;
+  output_tokens: number;
+  total_tokens: number;
+  measured_total_tokens: number;
+  estimated_total_tokens: number;
+  estimated_cost_usd: string;
+  priced_requests: number;
+  unpriced_requests: number;
+  cost_coverage: number | null;
+  avg_latency_ms: number | null;
+  p50_latency_ms: number | null;
+  p95_latency_ms: number | null;
+  p99_latency_ms: number | null;
+}
+
+/** backend/app/modules/analytics/schemas.py -> SummaryResponse */
+export interface SummaryResponse {
+  period: AnalyticsPeriod;
+  current: SummaryMetrics;
+  previous: SummaryMetrics;
+  filters: AnalyticsFilterEcho;
+}
+
+/** backend/app/modules/analytics/schemas.py -> TimeseriesResponse.interval */
+export type TimeseriesInterval = "hour" | "day";
+
+/** backend/app/modules/analytics/schemas.py -> TimeseriesPoint */
+export interface TimeseriesPoint {
+  bucket_start: string;
+  partial: boolean;
+  requests: number;
+  errors: number;
+  error_rate: number;
+  input_tokens: number;
+  output_tokens: number;
+  total_tokens: number;
+  estimated_cost_usd: string;
+  priced_requests: number;
+  avg_latency_ms: number | null;
+  p50_latency_ms: number | null;
+  p95_latency_ms: number | null;
+  p99_latency_ms: number | null;
+}
+
+/** backend/app/modules/analytics/schemas.py -> TimeseriesResponse */
+export interface TimeseriesResponse {
+  interval: TimeseriesInterval;
+  points: TimeseriesPoint[];
+}
+
+/** backend/app/modules/analytics/schemas.py -> BreakdownResponse.by */
+export type BreakdownBy = "provider" | "model" | "app";
+
+/** backend/app/modules/analytics/params.py -> BreakdownParams.sort */
+export type BreakdownSort = "requests" | "cost" | "tokens" | "errors" | "p95";
+
+/** backend/app/modules/analytics/schemas.py -> BreakdownItem */
+export interface BreakdownItem {
+  provider: string | null;
+  model: string | null;
+  app_name: string | null;
+  requests: number;
+  errors: number;
+  error_rate: number;
+  total_tokens: number;
+  estimated_cost_usd: string;
+  priced_requests: number;
+  avg_latency_ms: number | null;
+  p50_latency_ms: number | null;
+  p95_latency_ms: number | null;
+  share_of_requests: number;
+}
+
+/** backend/app/modules/analytics/schemas.py -> BreakdownResponse */
+export interface BreakdownResponse {
+  by: BreakdownBy;
+  total_groups: number;
+  items: BreakdownItem[];
+}
+
+/** backend/app/modules/analytics/schemas.py -> LatencyBucket */
+export interface LatencyBucket {
+  lower_ms: number;
+  upper_ms: number | null;
+  count: number;
+}
+
+/** backend/app/modules/analytics/schemas.py -> LatencyDistributionResponse */
+export interface LatencyDistributionResponse {
+  unit: "ms";
+  successful_requests: number;
+  buckets: LatencyBucket[];
+}
+
+/** backend/app/modules/analytics/schemas.py -> CostAnomalyItem */
+export interface CostAnomalyItem {
+  day: string;
+  app_name: string;
+  cost_usd: string;
+  baseline_usd: string;
+  ratio: number | null;
+  requests: number;
+}
+
+/** backend/app/modules/analytics/schemas.py -> CostAnomaliesResponse */
+export interface CostAnomaliesResponse {
+  parameters: {
+    factor: number;
+    min_cost_usd: string;
+    baseline_days: number;
+  };
+  note: string;
+  unpriced_requests: number;
+  anomalies: CostAnomalyItem[];
+}
+
+/** backend/app/modules/usage/schemas.py -> UsageEventRead */
+export interface UsageEventRead {
+  id: number;
+  occurred_at: string;
+  received_at: string;
+  app_name: string;
+  provider: string;
+  model: string;
+  input_tokens: number;
+  output_tokens: number;
+  total_tokens: number;
+  token_source: string;
+  latency_ms: number;
+  status: string;
+  error_type: string | null;
+  input_price_per_1m_usd: string | null;
+  output_price_per_1m_usd: string | null;
+  estimated_cost_usd: string | null;
+  cost_basis: string;
+}
+
+/** backend/app/modules/pricing/schemas.py -> PriceRead */
+export interface PriceRead {
+  id: string;
+  provider: string;
+  model: string;
+  input_per_1m_usd: string;
+  output_per_1m_usd: string;
+  source_url: string;
+  effective_from: string;
+  created_by_user_id: string | null;
+  created_at: string;
+}
+
+/** backend/app/modules/pricing/schemas.py -> UnpricedModelRead */
+export interface UnpricedModelRead {
+  provider: string;
+  model: string;
+  event_count: number;
+  first_seen_at: string;
+  last_seen_at: string;
+}
+
+/** backend/app/modules/pricing/schemas.py -> BackfillResponse */
+export interface BackfillResponse {
+  updated: number;
+  skipped: number;
+  more_available: boolean;
+}

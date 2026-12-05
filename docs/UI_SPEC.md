@@ -83,11 +83,11 @@ Active route links set `aria-current="page"`.
 
 ## 8. State Patterns & Delta Semantics
 - **States**: Every data-backed card or view implements `loading` (`Skeleton`), `empty` (`EmptyState` with actionable guidance), and `error` (`ErrorState` displaying sanitized failure message + Retry button).
-- **Delta Semantics**: Every KPI delta specifies both `direction` (`"up" | "down" | "flat"`) and `polarity` (`"higher_is_better" | "lower_is_better"`):
-  - Zero change -> neutral slate tone.
+- **Delta Semantics**: Every KPI delta specifies both `direction` (`"up" | "down" | "flat"`) and `polarity` (`"higher_is_better" | "lower_is_better" | "neutral"`):
+  - Neutral polarity (e.g. request volume, total tokens) or zero change (`"flat"`) -> neutral slate tone.
   - Improvement (`up` + `higher_is_better`, or `down` + `lower_is_better` such as latency drop) -> green good tone.
   - Regression (`down` + `higher_is_better`, or `up` + `lower_is_better` such as cost spike) -> red bad tone.
-  - Visually hidden `sr-only` text always announces both direction and quality (e.g., `"Down 14%, improvement"` or `"Up 9%, regression"`).
+  - Visually hidden `sr-only` text always announces direction; for `higher_is_better`/`lower_is_better` it includes quality (`"Down 14%, improvement"` or `"Up 9%, regression"`), while `neutral` states direction without a quality claim (`"Up 14%"`).
 
 ---
 
