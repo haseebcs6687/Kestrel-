@@ -31,8 +31,8 @@
   2. From `sdk/python/`: `uv run ruff check .`, `uv run ruff format --check .`, and `uv run pytest` (if SDK files changed; otherwise CI runs them); from `backend/` run the same plus `uv run alembic check` only if backend files changed
   3. From repo root: `python scripts/secret_scan.py`, literal git grep for `POSTGRES_PASSWORD` and `JWT_SECRET_KEY`, `docker run --rm -v "${PWD}:/repo" ghcr.io/gitleaks/gitleaks:latest detect --source /repo --redact --no-banner`, and `actionlint` if `.github/workflows/ci.yml` changed
   4. **CI Verification (`head_sha`)**: Every CI poll output must verify `head_sha=<sha> expected=<git rev-parse HEAD> match=<True|False>` before trusting job results.
-  5. **Report Hygiene**: Assemble final milestone reports programmatically from `$env:TEMP\evidence\*` files into `$env:TEMP\evidence\final_report.md` (never manually retyping hashes, counts, test IDs, or step tables).
-  6. **Scratch Database Isolation (`*_perf`)**: Never modify, seed, or smoke-test the dev database `kestrel`; create a disposable scratch database (`kestrel_perf`, dropped afterwards) for seeding/measurement tools (enforced via `current_database().endswith("_perf")`).
+  5. **Report Hygiene**: Assemble final milestone reports programmatically from `$env:TEMP\evidence\*` files into `$env:TEMP\evidence\final_report.md` (never manually retyping hashes, counts, test IDs, or step tables). **Show elisions explicitly**: show command outputs in full or state exact elided line ranges plus the evidence filename (never bare `...`).
+  6. **Seed & Scratch Database Rules**: `app.cli.seed_demo` is allowed on any database (dev `kestrel`, `*_perf`, `*_ui`, `*_test`) whenever `APP_ENV == "dev"` and the target workspace slug starts with `"demo-"` (`--reset` deletes only that `demo-` workspace), whereas only `app.cli.measure_analytics` retains a `*_perf` database-name guard. During automated verification and UI smoke tests, never modify the dev database `kestrel`; instead use a disposable scratch database (`kestrel_perf` for benchmarks, `kestrel_ui` for live UI contract verification) and drop it afterwards.
 
 ## Architecture & Technology Summary
 1. Modular monolith architecture with a separate worker process sharing database models and code.
@@ -102,7 +102,7 @@ backend/
       0005_create_model_prices.py
   cli/
     measure_analytics.py    # Dev & *_perf database analytics benchmark CLI
-    seed_demo.py            # Dev & *_perf deterministic demo seed CLI with --confirm & password guard
+    seed_demo.py            # Dev deterministic demo seed CLI (demo-* slug, --confirm & password guard)
   tests/
     conftest.py             # TestClient, kestrel_test DB engine, and savepoint fixtures
     test_audit.py           # Audit service, sanitization, and endpoint RBAC/isolation tests

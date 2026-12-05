@@ -73,6 +73,10 @@
 - Maximum Tier 1 (`120000` events) 30d `p95` latency was **188.09 ms** (well under the `1,000 ms` threshold); **no Migration `0006` or rollup table was added** (ADR-044).
 - For single-tenant high-selectivity 30d scans, PostgreSQL selects `Seq Scan` / `Parallel Seq Scan`, whereas narrow top-50 feed queries (`usage_feed`) use `ix_usage_events_workspace_id_occurred_at` (`< 1 ms` execution).
 
+### Scaling observations
+- At about 600,000 events (20,000 events/day across 30 days in Tier 2), `breakdown_model` for 30 days measured **p95 1,373.44 ms** (1,373 ms) and `cost_anomalies` for 7 days measured **p95 1,053.01 ms** (1,053 ms) — both above the 1,000 ms target.
+- Under ADR-044, introducing a `usage_hourly` rollup table becomes the next optimization when a real workspace approaches that volume.
+
 ## Limitations
 - Single development laptop (Docker Desktop over WSL2); not production hardware.
 - Synthetic demo data (`3` providers, `4` apps, `4` models); skew, group cardinality, and cache residency will differ in production.

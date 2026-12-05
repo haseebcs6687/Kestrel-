@@ -46,3 +46,7 @@ curl.exe -X GET "http://127.0.0.1:8000/api/v1/analytics/latency-distribution" \
 curl.exe -X GET "http://127.0.0.1:8000/api/v1/analytics/cost-anomalies?factor=3&min_cost_usd=0.01&baseline_days=7" \
   -H "Authorization: Bearer <USER_ACCESS_TOKEN>"
 ```
+
+## Differences from the original specification
+- **Demo dataset alignment (`app.cli.seed_demo`)**: Synthetic demo events cover providers `openai`, `anthropic`, and `google` plus the unpriced model `demo-unpriced-preview` under `openai` (instead of `groq`/`gemini`/`ollama`), and demo seed pricing/backfill conventions are documented in [`docs/PRICING.md`](PRICING.md).
+- **Timeseries `interval` default**: When `interval` is omitted, `GET /api/v1/analytics/timeseries` defaults to `"hour"` for spans `<= 48 hours` and `"day"` otherwise, while explicit `interval=hour` is supported up to `14 days` (so 7-day frontend hourly charts pass `interval=hour` explicitly).

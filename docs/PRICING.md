@@ -46,3 +46,9 @@ uv run python -m app.cli.seed_demo --days 30 --events-per-day 100 --seed 42 --em
 uv run python -m app.cli.seed_demo --reset --confirm
 ```
 - **Guards (ADR-043)**: Refuses non-`dev` environments (`APP_ENV != "dev"`), refuses workspace slugs not prefixed with `demo-`, requires `--confirm` to write, requires `KESTREL_DEMO_PASSWORD` >= 12 chars, restricts workspace/app/model names to `demo-` prefixes, and `--reset` deletes only the targeted `demo-` workspace. Only `app.cli.measure_analytics` retains a `*_perf` database-name guard.
+
+## Differences from the original specification
+- **Demo dataset providers and unpriced model**: `app.cli.seed_demo` uses providers `openai`, `anthropic`, and `google` and seeds the unpriced demo model `demo-unpriced-preview` under provider `openai` (instead of `groq`/`gemini`/`ollama`).
+- **Unpriced listing response fields**: `GET /api/v1/pricing/unpriced` returns `event_count`, `first_seen_at`, and `last_seen_at` for each unpriced `(provider, model)` group.
+- **Backfill date-bounds parameters**: `POST /api/v1/pricing/backfill` accepts optional UTC dates `from_date` and `to_date` in addition to `provider` and `model`.
+- **Pricing audit action names & no-op auditing**: The emitted audit action names are `pricing.model_created` and `pricing.backfill`, and `POST /api/v1/pricing/backfill` records a `pricing.backfill` audit log entry unconditionally even on a no-op batch (`updated = 0`).
