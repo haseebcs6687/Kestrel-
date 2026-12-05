@@ -9,6 +9,7 @@ export default mergeConfig(
       setupFiles: ["./src/test/setup.ts"],
       globals: false,
       css: true,
+      exclude: ["**/node_modules/**", "**/dist/**", "src/live/**"],
     },
   }),
 );
