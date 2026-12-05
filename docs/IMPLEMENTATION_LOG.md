@@ -1,5 +1,21 @@
 # Implementation Log — Kestrel AI Control Center
 
+## 2026-12-05 — Milestone 12a: Dashboard Page & Part 0 Follow-Ups
+
+### Objectives
+- Part 0 — Milestone 11b Follow-Ups (`backend/`, `docs/`):
+  - Fixed `app.cli.seed_demo` regression so `seed_demo` / `reset_demo` / CLI allow seeding any database when `APP_ENV=dev` and workspace slug starts with `demo-` (only `measure_analytics.py` retains `*_perf` DB guard), verified with failing-then-passing pytest cases (`235` backend tests).
+  - Removed routine `auth.refresh` audit emission per ADR-025 and removed `email` from `auth.login` audit `details` (keeping `actor_user_id`), verified via failing-then-passing tests and updated `docs/AUDIT_ACTIONS.md` / `docs/SECURITY.md`.
+  - Documented M11a/M11b specification differences (`openai`/`anthropic`/`google` + `demo-unpriced-preview`, `event_count`/`first_seen_at`/`last_seen_at`, `from_date`/`to_date`, `pricing.model_created`/`pricing.backfill` & no-op auditing) verified with `git grep`; appended Tier 2 scaling observations from `m11b_perf_tier2.json` (`1,373.44 ms` / `1,053.01 ms`) to `docs/PERFORMANCE.md` and recorded rules in `docs/PROJECT_CONTEXT.md`.
+- Part 1 & Part 2 — Analytics API Layer & Dashboard UI (`frontend/src/`):
+  - Mirrored analytics, usage, and pricing schemas into `src/lib/types.ts`, added `range.ts` (`parseRange`, `rangeToParams`, `isDemoWorkspace`), hand-written runtime contract validators (`ApiError` kind `"contract"` with `"Unexpected response from the server."`), `en-US` formatters (`formatUsd` 8-decimal validation + `<$0.0001` display), `deltaFor()` + `"neutral"` `DeltaBadge` polarity, and TanStack Query hooks keyed by range only.
+  - Built `/dashboard` (`DashboardPage.tsx` & `features/dashboard/`) with URL `?range=` state, `Refresh` + `aria-live="polite"` UTC announcements, `demo-*` banner, 4 KPI StatCards with lazy Sparklines & coverage/`Partial`/unpriced/error-rate cues, stacked Requests chart & top 5 providers, Latency `p50`/`p95`/`p99` line chart & top 5 models, Recent requests (`All`/`Success`/`Failed`), per-card skeletons/empty/error+Retry states, onboarding state, `<details>` accessible data tables, pure `chartOptions.ts` (`renderMode: "richText"`), and `React.lazy` ECharts splitting (`dist/assets/useChartTheme-*.js`).
+- Part 3 & Part 4 — Unit, Safety, A11y & Live Contract Tests (`frontend/src/test/`, `frontend/src/live/`):
+  - Added `analytics-helpers-and-validators.test.ts`, `analytics-hooks.test.tsx`, and `dashboard.test.tsx` (`52` Vitest tests total, zero console warnings, XSS/text-only/no-HTML-formatter checks, axe across data/empty/error states).
+  - Added excluded `npm run test:live` (`vitest.live.config.ts`) and verified invariants against scratch `kestrel_ui` seeded with 60,000 events via Vite `:5173` `/api` proxy, then dropped `kestrel_ui` cleanly leaving dev DB `kestrel` untouched.
+
+---
+
 ## 2026-12-05 — Milestone 11b: Analytics API, Statement Timeouts & Performance Benchmarking
 
 ### Objectives

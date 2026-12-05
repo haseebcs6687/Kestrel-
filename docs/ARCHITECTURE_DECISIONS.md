@@ -454,3 +454,25 @@
 - **Consequences**:
   - Guarantees consistent totals between `/summary`, `/timeseries`, and complete `/breakdown` responses across arbitrary server timezones.
   - Protects shared PostgreSQL capacity via hard statement timeouts while keeping cost coverage transparent alongside every spend figure.
+
+---
+
+## ADR-046: Analytics UI data layer: query keys by range with `from`/`to` computed at fetch time, runtime response validators, 60 s refresh only while the tab is visible, UTC display
+
+- **Status**: Accepted (2026-12-05)
+- **Context**: Including millisecond timestamps inside TanStack Query keys fragments the cache on every render and breaks window focusing / background refetch behavior, while trusting TypeScript `as T` casts leaves UI widgets vulnerable to malformed payloads or unvalidated money formats.
+- **Decision**: Key dashboard TanStack Query requests strictly by semantic range (`"24h" | "7d" | "30d"`) and endpoint parameters (`by`, `sort`, `limit`, `status`), compute UTC-minute-floored `[from, to)` inside `queryFn` at execution time via `rangeToParams()`, validate every summary, timeseries, breakdown, and usage-events response with strict runtime type guards throwing `ApiError` (`kind: "contract"`, `"Unexpected response from the server."`) without server payload echo, poll every `60_000 ms` with `refetchIntervalInBackground: false`, `staleTime: 30_000`, `retry` once on network/5xx only, and render all timestamps explicitly labelled in UTC.
+- **Consequences**:
+  - Cache entries remain stable across refetches while sliding windows advance accurately on every poll or manual Refresh.
+  - Unexpected API shape changes fail safely per card without leaking raw response bodies.
+
+---
+
+## ADR-047: Chart safety and accessibility: pure option builders, no HTML tooltip formatters with API-supplied strings, accessible data-table fallback, lazy-loaded chart chunk
+
+- **Status**: Accepted (2026-12-05)
+- **Context**: Chart libraries are large bundle dependencies that authentication routes (`/login`, `/register`) should not download, HTML string tooltip formatters introduce DOM-XSS sinks if API telemetry strings (`app_name`, `provider`, `model`) are interpolated, and canvas charts alone are opaque to screen readers.
+- **Decision**: Isolate ECharts option generation into pure TypeScript functions (`src/features/dashboard/chartOptions.ts`) using `renderMode: "richText"` tooltips with timestamps and numbers only (zero HTML strings, zero API strings), render all telemetry text solely as React text children (`dangerouslySetInnerHTML` forbidden), provide `role="img"` summary labels plus expandable `<details><summary>Show data table</summary>` tables alongside charts, distinguish latency series by both indigo shade and line style (`solid`/`dashed`/`dotted`), and load ECharts components through `React.lazy` + `Suspense` so ECharts splits into an async chunk excluded from `dist/index.html` preloads.
+- **Consequences**:
+  - Zero XSS risk from hostile telemetry metadata inside charts or tables.
+  - Public auth routes load faster without chart payloads while assistive technologies receive full tabular metrics.

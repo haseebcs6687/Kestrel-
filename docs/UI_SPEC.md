@@ -104,10 +104,10 @@ Active route links set `aria-current="page"`.
 |---|---|---|---|---|
 | Login | Authenticate operator into workspace | `/api/v1/auth/login` | `AuthLayout`, `Card`, `Button`, alert | M10b |
 | Register | Provision new admin user & workspace | `/api/v1/auth/register` | `AuthLayout`, `Card`, field validation | M10b |
-| Dashboard | Executive summary of usage, cost & health | `/api/v1/analytics/{summary,timeseries,breakdown}` | `StatCard`, `ChartCard`, `DeltaBadge`, `RangeTabs` | M12 |
-| Usage | Searchable feed & token volume breakdown | `/api/v1/usage/events` & `/api/v1/analytics/breakdown` | `RangeTabs`, `ChartCard`, `SimpleTable`, filters | M12 |
-| Costs | Workspace spend by model, app & provider | `/api/v1/analytics/{breakdown,cost-anomalies}` & `/api/v1/pricing/unpriced` (every cost figure must display `cost_coverage`) | `StatCard`, `ChartCard`, `ProgressBarList` | M12 |
-| Performance | Latency, p95 duration & error trends | `/api/v1/analytics/{timeseries,latency-distribution,breakdown}` | `StatCard`, `ChartCard`, `StatusDot` | M12 |
+| Dashboard | Executive summary of usage, cost & health | `/api/v1/analytics/{summary,timeseries,breakdown}` & `/api/v1/usage/events` | `StatCard`, `DeltaBadge`, `RangeTabs`, `ProgressBarList`, `SimpleTable`, lazy ECharts | M12a |
+| Usage | Searchable feed & token volume breakdown | `/api/v1/usage/events` & `/api/v1/analytics/breakdown` | `RangeTabs`, `ChartCard`, `SimpleTable`, filters | M12b |
+| Costs | Workspace spend by model, app & provider | `/api/v1/analytics/{breakdown,cost-anomalies}` & `/api/v1/pricing/unpriced` (every cost figure must display `cost_coverage`) | `StatCard`, `ChartCard`, `ProgressBarList` | M12b |
+| Performance | Latency, p95 duration & error trends | `/api/v1/analytics/{timeseries,latency-distribution,breakdown}` | `StatCard`, `ChartCard`, `StatusDot` | M12b |
 | Providers | Configure model pricing & provider defaults | `/api/v1/pricing/*` (M11a) & provider endpoints | `SimpleTable`, `Card`, `Button` | M13 |
 | Alerts | Alert rules, thresholds & incident log | Alert endpoints | `SimpleTable`, `Badge`, `StatusDot` | M14 |
 | API Keys | Create, list & revoke workspace ingest keys | `/api/v1/api-keys` | `SimpleTable`, `Button`, reveal-once modal | M15 |
@@ -122,6 +122,16 @@ Active route links set `aria-current="page"`.
 - **`LoginPage` (`/login`)**: Fields: `Email` (`autoComplete="username"`), `Password` (`autoComplete="current-password"` + Show/Hide toggle `aria-pressed`), submit (`"Signing in…"` while pending, double-submit blocked). States: `?reason=expired` info banner, `role="alert"` focused on error; password cleared on failure while email persists.
 - **`RegisterPage` (`/register`)**: Fields: `Email` (`autoComplete="email"`), `Password` (`autoComplete="new-password"`, live `"12–128 characters"` helper turning error state), `Workspace name` (`2–120 characters`). Server 422 errors highlight fields with safe client copy; 403 disabled & 409 conflict display safe alerts; auto-logins or redirects to `/login` with `"Account created. Please sign in."`.
 - **`UserMenu` (Topbar)**: Replaces `"Not signed in"` when authenticated. Trigger shows visually truncated email (`aria-label` holds full email); dropdown displays email, workspace name, role `Badge`, and `Sign out` item (`Escape` closes & restores trigger focus).
+
+---
+
+## 10c. Dashboard View Specification (M12a)
+- **Header & Toolbar**: Page title `"Dashboard"`, URL-synced `RangeTabs` (`?range=24h|7d|30d` via `useSearchParams` + `parseRange`, never `localStorage`), manual `Refresh` button (disabled while fetching) with `aria-live="polite"` announcement `"Updated at HH:MM UTC"`, and visible `"Last updated HH:MM:SS UTC"` label. Demo workspaces (`slug.startsWith("demo-")`) display `role="status"` banner `"Sample data — this is a demo workspace"`.
+- **Row 1 (KPI StatCards, 1/2/4 responsive columns)**: Requests (`formatCompactNumber`, `title` exact integer, `neutral` delta); Tokens (`formatCompactNumber`, `"measured X% / estimated Y%"`, `neutral` delta); Estimated cost (`formatUsd`, `"Priced: N% of requests"` + `"Partial"` badge if coverage `< 100%` + `"N requests unpriced"` + `"Estimated at list price"`, or `"—"` + `"No prices configured"` when `priced_requests === 0`, `lower_is_better` delta or `"Not comparable"` when coverage drifted `> 10 pp` / null); Error rate (`2` decimals, `"N of M requests failed"`, percentage-point `lower_is_better` delta).
+- **Row 2 (Requests & Providers)**: `"Requests over time"` stacked bar chart (primary successful, danger errors; `partial` buckets at opacity `0.45` with `"(partial)"` tooltip suffix; x-axis `"UTC"`) beside `"By provider"` top 5 `ProgressBarList`.
+- **Row 3 (Latency & Models)**: `"Latency (successful requests)"` (`p50`/`p95`/`p99` distinct indigo shades & solid/dashed/dotted styles, `connectNulls: false`, header `p95 <value>` + `lower_is_better` delta, x-axis `"UTC"`) beside `"Top models"` top 5 `SimpleTable`.
+- **Row 4 (`Recent requests`)**: Tabs `All` / `Success` / `Failed` (`status=success|error`, `limit=10`), UTC timestamp, React text escaping for API strings, Status `"Success"` / `"Error"` + `error_type`, and Cost (`formatUsd` or `"—"`).
+- **States, Chart Safety & Splitting**: Per-card `aria-busy` skeletons, per-card `ErrorState` + isolated `Retry` (`"Unexpected response from the server."` on contract failure), empty range `"No events in this range."` / `"Try 7d or 30d."`, no-data-ever onboarding `"No telemetry yet"`, `<details><summary>Show data table</summary>` fallback tables on both charts, pure option builders in `chartOptions.ts` with `renderMode: "richText"` (no HTML string formatters or `dangerouslySetInnerHTML`), and `React.lazy` + `Suspense` splitting so ECharts never loads on `/login` or `/register`.
 
 ---
 

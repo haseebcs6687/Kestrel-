@@ -16,6 +16,7 @@
 - [x] **Milestone 10b**: Frontend authentication & session flow (memory-only access token, HttpOnly refresh cookie + single-flight + Web Locks, `AuthProvider`, route guards + `safeNextPath`, `/login` & `/register`, `UserMenu`, 35 passing Vitest tests, ADR-040/041).
 - [x] **Milestone 11a**: Model pricing rules (`model_prices`, migration `0005`), exact `Decimal` cost computation, ingest snapshots, unpriced 90d listing, SQL backfill (50k batch cap), and dev-only deterministic demo seed CLI (`app.cli.seed_demo`, ADR-042/043).
 - [x] **Milestone 11b**: Workspace analytics API (`/api/v1/analytics/{summary,timeseries,breakdown,latency-distribution,cost-anomalies}`), `statement_timeout`, 9 analytics PostgreSQL tests (`test_analytics.py`), `docs/ANALYTICS.md`, `docs/PERFORMANCE.md`, `docs/AUDIT_ACTIONS.md`, and ADR-044/045.
+- [x] **Milestone 12a**: Dashboard page (`/dashboard`), runtime API validators, `en-US` formatters, `neutral` delta polarity, lazy ECharts splitting, XSS/accessibility tests (52 Vitest tests + `npm run test:live` contract check), M11b seed/audit follow-ups, and ADR-046/047.
 
 ## Remaining Planning Tasks
 - [x] **Database Schema & ERD**: Detailed entity-relationship model covering all 12 tables, constraints, indexes, and Mermaid ERD in `docs/DATABASE_SCHEMA.md`.
@@ -28,6 +29,8 @@
 - [x] **Roadmap & Milestone Schedule**: Detailed breakdown of Milestones 1 through 19 with explicit acceptance criteria in `docs/ROADMAP.md`.
 - [ ] **Risk Register & Mitigations**: Analysis of technical risks (e.g., ingestion write amplification, provider rate limits) and corresponding fallbacks.
 - [x] **Phase 2 UI/UX Design System**: Token definitions (typography, spacing, colors), WCAG ratios, layout, and chart rules in `docs/UI_SPEC.md`.
+- [ ] **Analytics Rollups (`usage_hourly`)**: Add `usage_hourly` rollup table when real workspace event volume justifies it (see `docs/PERFORMANCE.md` Tier 2 observations & ADR-044).
+- [ ] **Dashboard UX & Feature Follow-Ups (Post-M12a)**: Local-time display toggle on analytics views (complementing UTC defaults); provider availability and recent alerts cards on `/dashboard` when M13/M14 provider health & alert features exist.
 
 ## Upcoming Milestones
 - **Milestone 8**: Ingestion API endpoint (`POST /api/v1/ingest/events`), API key authentication (`api_keys`), and telemetry payload validation.

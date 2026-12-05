@@ -5,6 +5,22 @@ Each entry follows: Concept | Definition | Why it matters | How we used it | Arc
 
 ---
 
+## Learning Notes — Milestone 12a: Dashboard Data Layer, Runtime Contracts, Chart Safety & Code Splitting
+
+- **Server State vs UI State**: UI filter state (`?range=` via `useSearchParams`, Recent tab filter) lives synchronously in URL/component state, while remote telemetry caches stay in TanStack Query (`staleTime: 30_000`, `refetchInterval: 60_000`, `refetchIntervalInBackground: false`, `refetchOnWindowFocus: true`).
+- **Timestamp-Free Query Keys**: Keying queries by `["analytics", endpoint, range]` instead of `from`/`to` avoids orphan cache entries on every tick; computing `[from, to)` floored to the UTC minute inside `queryFn` keeps refreshes fresh.
+- **Runtime Validation vs TypeScript Types**: `tsc` erases types at runtime; hand-written guards (`^\d+\.\d{8}$` money strings, non-negative ints, valid literals) catch schema drift early and raise `ApiError` (`kind: "contract"`, `"Unexpected response from the server."`) with zero payload echo.
+- **Telemetry Strings & Accessible Charts**: Untrusted `app_name`/`provider`/`model`/`error_type` render only as React text children (`chartOptions.ts` uses pure builders with `renderMode: "richText"` and numbers/timestamps only). Charts combine `role="img"`, distinct line styles alongside indigo shades, and `<details>` table fallbacks.
+- **Neutral vs Evaluative Deltas & Coverage Comparisons**: Volume metrics (`requests`, `tokens`) use `neutral` polarity; cost, error rate, and latency use `lower_is_better`. Cost deltas return `"Not comparable"` (`price coverage changed`) when period coverage differs by `> 10 pp` or is `null`.
+- **Code Splitting**: Loading Sparklines and ECharts views via `React.lazy` + `Suspense` moves `echarts` into an async chunk absent from `dist/index.html` preloads so `/login` and `/register` download no charting code.
+- **Interview Questions**:
+  1. *Q: Why keep `from`/`to` timestamps out of TanStack Query keys when polling every 60 seconds?* A: Timestamps change every minute; keeping them in keys strands old cache slots and breaks `invalidateQueries`/`refetch`, whereas computing bounds inside `queryFn` reuses one cache slot per range.
+  2. *Q: Why pair TypeScript interfaces with runtime contract validators on API responses?* A: TypeScript checks compile-time shapes only; runtime validators prevent malformed server responses (like float money `"12.5"` or NaNs) from corrupting UI formatting silently.
+  3. *Q: Why avoid HTML-string tooltip formatters in ECharts on observability dashboards?* A: Interpolating untrusted `model` or `app_name` values into HTML tooltip templates creates DOM-XSS sinks; rendering timestamps/numbers via `richText` and JSX text eliminates HTML injection.
+  4. *Q: Why block cost period comparisons when price coverage shifts by more than 10 percentage points?* A: Comparing spend across periods with different priced-request coverage mixes real usage changes with missing rate rules, misleading operators.
+
+---
+
 ## Learning Notes — Milestone 11b: On-Demand Analytics, Percentiles, EXPLAIN ANALYZE & Query Safety
 
 - **Concepts Covered**: Percentiles vs averages (ADR-011), continuous interpolation (`percentile_cont`), zero-filling via `generate_series`, UTC calendar alignment across session timezones, success-only latency filters, `EXPLAIN (ANALYZE, BUFFERS)`, indexes vs rollup tables, measuring before optimizing, and bound SQL parameters + `SET LOCAL statement_timeout`.

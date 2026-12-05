@@ -136,6 +136,10 @@ Kestrel uses a shared-database, shared-schema multi-tenancy model isolated at th
   - Auth refresh (`POST /api/v1/auth/refresh`) and logout (`POST /api/v1/auth/logout`) require `X-Kestrel-Client: web`, single-flight in-tab promise deduplication, and Web Locks (`navigator.locks`) across tabs where supported; browsers lacking Web Locks fall back to in-tab single-flight (accepted cross-tab limitation; a short server grace window is a possible later improvement).
   - Redirect targets (`?next=`) pass through `safeNextPath` to block open redirects; `queryClient.clear()` runs on login, logout, and session expiry; auth endpoints use `cache: "no-store"`.
   - Theme pre-initialization runs from static `public/theme-init.js` with zero inline scripts and zero third-party CDNs, preparing for strict CSP and edge security headers at the reverse proxy.
+- **Dashboard & Untrusted Telemetry XSS Defense (ADR-046, ADR-047)**:
+  - All telemetry strings (`app_name`, `provider`, `model`, `error_type`) are treated as untrusted input and rendered strictly as React text children; `dangerouslySetInnerHTML` is forbidden across `frontend/src/features` and `frontend/src/pages`.
+  - ECharts tooltip formatters use `renderMode: "richText"` and output only UTC timestamps and numeric counts/latencies (never HTML strings, never API-supplied text).
+  - Runtime response validators throw `ApiError` (`kind: "contract"`) with the fixed safe message `"Unexpected response from the server."`, never echoing response body fragments to UI or errors.
 
 ---
 

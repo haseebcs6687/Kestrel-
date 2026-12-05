@@ -9,7 +9,29 @@ React + TypeScript + Vite single-page dashboard for **Kestrel AI Control Center*
 - **Single-flight + Web Locks**: Concurrent 401s share one in-flight `refreshSession()` promise (`src/lib/api/session.ts`) wrapped in `navigator.locks` across tabs so rotating cookies never trip reuse detection; `AuthProvider` deduplicates bootstrap under `React.StrictMode`.
 - **Guards & redirects**: `RequireAuth` redirects to `/login?next=<encoded>` (or `?reason=expired`) validated by `safeNextPath`; `PublicOnly` sends authenticated users to `/dashboard`; `queryClient.clear()` clears caches on login and logout.
 
+## Analytics Data Layer & Dashboard
+
+- **Range & workspace helpers (`src/lib/analytics/range.ts`)**: `parseRange()` defaults invalid `?range=` params to `"24h"`; `rangeToParams(range, now)` floors `to` to the current UTC minute, computes `[from, to)` ending in `"Z"`, and chooses `"hour"` (`24h`/`7d`) or `"day"` (`30d`); `isDemoWorkspace(slug)` identifies `demo-*` workspaces.
+- **Runtime validators & hooks (`src/lib/api/analytics/`)**: Hand-written response guards validate every summary, timeseries, breakdown, and usage-events payload (`^\d+\.\d{8}$` money strings, non-negative integer counts, finite/nullable latency, valid literals) and throw `ApiError` (`kind: "contract"`, `"Unexpected response from the server."`) without echoing response text. TanStack Query keys key strictly by range/parameters (never timestamps), compute `from`/`to` at fetch time (`staleTime: 30_000`, `refetchInterval: 60_000`, `refetchIntervalInBackground: false`, `refetchOnWindowFocus: true`), avoid `keepPreviousData`, and retry once only on network/5xx errors.
+
 ## Running Locally
+
+### 1. (Optional) Seed Demo Data on the Dev Database
+
+```powershell
+cd backend
+# Dry run (no writes):
+uv run python -m app.cli.seed_demo --days 30 --events-per-day 2000
+
+# Seed 60,000 deterministic demo events into the dev database:
+$env:KESTREL_DEMO_PASSWORD = "<choose 12+ characters>"
+uv run python -m app.cli.seed_demo --confirm --days 30 --events-per-day 2000
+
+# Optional cleanup:
+# uv run python -m app.cli.seed_demo --reset --confirm
+```
+
+### 2. Start Backend & Frontend
 
 Start both backend and frontend in separate terminals (ensure `docker compose up -d` is running):
 
@@ -23,7 +45,7 @@ cd frontend
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173` (dev-only design catalog: `http://127.0.0.1:5173/design-system`).
+Open `http://127.0.0.1:5173` and sign in as `demo@example.com` with your chosen `KESTREL_DEMO_PASSWORD` (dev-only design catalog: `http://127.0.0.1:5173/design-system`).
 
 ### Troubleshooting
 
@@ -38,8 +60,21 @@ npm ci                 # Install exact locked dependencies (Node 24 in .nvmrc)
 npm run lint           # ESLint (TypeScript, React Hooks, jsx-a11y)
 npm run format:check   # Prettier check
 npm run typecheck      # Strict TypeScript check (tsc -b --noEmit)
-npm test -- --run      # Vitest unit, auth, guard, contrast, hex-scan & axe tests
+npm test -- --run      # Vitest unit, validator, dashboard, contrast, hex-scan & axe tests
 npm run build          # Production build to dist/
+```
+
+### Live Contract Check (Excluded from CI & `npm test`)
+
+Requires a running backend + Vite proxy seeded with demo data, and explicit environment variables (never skips on missing vars):
+
+```powershell
+cd frontend
+$env:VITE_API_BASE_URL = "http://127.0.0.1:5173"
+$env:KESTREL_LIVE_BASE_URL = "http://127.0.0.1:5173"
+$env:KESTREL_LIVE_EMAIL = "demo@example.com"
+$env:KESTREL_LIVE_PASSWORD = "<choose 12+ characters>"
+npm run test:live
 ```
 
 ## Rules
