@@ -34,13 +34,16 @@ Kestrel computes LLM request costs using exact workspace-scoped pricing rules (`
 | `POST` | `/api/v1/pricing/backfill` | `AdminUser` | Atomically updates up to `50,000` matching `cost_basis='none'` rows in SQL; returns `{updated, skipped, more_available}` and records `pricing.backfill` audit log. |
 
 ## Deterministic Demo Seed CLI (`app.cli.seed_demo`)
-Populate synthetic demo telemetry safely for local exploration (dev only):
+Populate synthetic demo telemetry safely against a scratch `*_perf` database (dev only):
 ```bash
 cd backend
 # Dry run (no DB writes):
 uv run python -m app.cli.seed_demo --days 30 --events-per-day 100
-# Execute with explicit confirmation and strong password (>= 12 chars):
+# Execute against a _perf database with explicit confirmation and strong password (>= 12 chars):
+$env:POSTGRES_DB="kestrel_perf"
 $env:KESTREL_DEMO_PASSWORD="<12+_CHAR_PASSWORD>"
 uv run python -m app.cli.seed_demo --days 30 --events-per-day 100 --seed 42 --email demo@example.com --confirm
+# Reset (deletes ONLY the demo- workspace leaving 0 usage_events and 0 model_prices):
+uv run python -m app.cli.seed_demo --reset --confirm
 ```
-- **Guards (ADR-043)**: Refuses non-`dev` environments (`APP_ENV != "dev"`), requires `--confirm` to write, requires `KESTREL_DEMO_PASSWORD` >= 12 chars, restricts workspace/app/model names to `demo-` prefixes, and `--reset` deletes only the targeted `demo-` workspace.
+- **Guards (ADR-043)**: Refuses non-`dev` environments (`APP_ENV != "dev"`), refuses databases whose name does not end with `_perf`, requires `--confirm` to write, requires `KESTREL_DEMO_PASSWORD` >= 12 chars, restricts workspace/app/model names to `demo-` prefixes, and `--reset` deletes only the targeted `demo-` workspace.

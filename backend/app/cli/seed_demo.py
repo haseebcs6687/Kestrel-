@@ -35,7 +35,7 @@ INSERT_CHUNK_SIZE = 5000
 
 DEMO_APPS: tuple[str, ...] = (
     "demo-support-bot",
-    "demo-doc-summarizer",
+    "demo-summarizer",
     "demo-code-reviewer",
     "demo-sql-copilot",
 )
@@ -108,6 +108,7 @@ class SeedResult:
     email: str
     inserted_prices: int
     inserted_events: int
+    inserted_by_provider: dict[str, int]
     total_generated_events: int
     reset_performed: bool
 
@@ -122,13 +123,14 @@ def generate_events(
     """Generate deterministic usage telemetry event dicts using random.Random(seed)."""
     if days < 1 or days > 365:
         raise ValueError("days must be between 1 and 365")
-    if events_per_day < 1 or events_per_day > 10_000:
-        raise ValueError("events_per_day must be between 1 and 10000")
+    if events_per_day < 1 or events_per_day > 50_000:
+        raise ValueError("events_per_day must be between 1 and 50000")
 
     anchor_date = reference_date or datetime.now(UTC).date()
     rng = random.Random(seed)  # noqa: S311
     models = list(DEMO_MODEL_CATALOG)
     weights = [m.weight for m in models]
+    spike_count = max(5, events_per_day // 10)
 
     events: list[dict[str, Any]] = []
     # Oldest day -> newest day for deterministic ordering regardless of days window expansion
@@ -153,6 +155,15 @@ def generate_events(
             error_type = rng.choice(DEMO_ERROR_TYPES) if is_error else None
             if is_error and rng.random() < 0.5:
                 output_tokens = 0
+
+            # Deterministic synthetic spend spike on demo-summarizer 2 days before anchor_date
+            if day_offset == 2 and idx < spike_count:
+                spec = DEMO_MODEL_CATALOG[1]
+                app_name = "demo-summarizer"
+                input_tokens = max(input_tokens, 6_000) * 8
+                output_tokens = max(output_tokens, 2_000) * 10
+                status = "success"
+                error_type = None
 
             events.append(
                 {
@@ -190,6 +201,36 @@ def _delete_demo_workspace(session: Session, workspace: Workspace) -> None:
     session.flush()
 
 
+def _assert_safe_database(session: Session, *, allow_test: bool = False) -> str:
+    """Enforce database name safety guard (_perf required in CLI; _test allowed in pytest)."""
+    db_name = str(session.execute(text("SELECT current_database()")).scalar_one() or "")
+    allowed_suffixes = ("_perf", "_test") if allow_test else ("_perf",)
+    if not db_name.endswith(allowed_suffixes):
+        raise SeedGuardError(
+            f"Refusing demo seed against database '{db_name}'; name must end with '_perf'."
+        )
+    return db_name
+
+
+def reset_demo(
+    session: Session,
+    *,
+    workspace_slug: str = DEMO_WORKSPACE_SLUG,
+) -> bool:
+    """Delete ONLY the demo-prefixed workspace and commit, leaving 0 demo rows."""
+    _assert_safe_database(session, allow_test=True)
+    if not workspace_slug.startswith("demo-"):
+        raise SeedGuardError("Workspace slug must start with 'demo-'")
+
+    existing_ws = session.scalar(select(Workspace).where(Workspace.slug == workspace_slug))
+    if existing_ws is None:
+        return False
+
+    _delete_demo_workspace(session, existing_ws)
+    session.commit()
+    return True
+
+
 def seed_demo(
     session: Session,
     *,
@@ -203,6 +244,7 @@ def seed_demo(
     reference_date: date | None = None,
 ) -> SeedResult:
     """Populate deterministic demo workspace, user, pricing rules, and telemetry events."""
+    _assert_safe_database(session, allow_test=True)
     normalized_email = email.strip().lower()
     if not normalized_email or "@" not in normalized_email:
         raise SeedGuardError("Demo email must be a valid email address")
@@ -289,10 +331,16 @@ def seed_demo(
         reference_date=anchor_date,
     )
 
+    price_cache: dict[tuple[str, str, date], Any] = {}
     rows_to_insert: list[dict[str, Any]] = []
     for ev in raw_events:
         occurred_on = ev["occurred_at"].astimezone(UTC).date()
-        snap = select_price(workspace_prices, ev["provider"], ev["model"], occurred_on)
+        cache_key = (ev["provider"], ev["model"], occurred_on)
+        if cache_key not in price_cache:
+            price_cache[cache_key] = select_price(
+                workspace_prices, ev["provider"], ev["model"], occurred_on
+            )
+        snap = price_cache[cache_key]
         if snap is not None:
             input_price = snap.input_per_1m_usd
             output_price = snap.output_per_1m_usd
@@ -321,6 +369,7 @@ def seed_demo(
         )
 
     inserted_events = 0
+    inserted_by_provider: dict[str, int] = {}
     for start in range(0, len(rows_to_insert), INSERT_CHUNK_SIZE):
         chunk = rows_to_insert[start : start + INSERT_CHUNK_SIZE]
         insert_stmt = (
@@ -330,10 +379,12 @@ def seed_demo(
                 index_elements=["workspace_id", "idempotency_key"],
                 index_where=text("idempotency_key IS NOT NULL"),
             )
-            .returning(UsageEvent.id)
+            .returning(UsageEvent.provider)
         )
-        inserted_ids = session.scalars(insert_stmt).all()
-        inserted_events += len(inserted_ids)
+        inserted_providers = session.scalars(insert_stmt).all()
+        inserted_events += len(inserted_providers)
+        for prov in inserted_providers:
+            inserted_by_provider[prov] = inserted_by_provider.get(prov, 0) + 1
 
     audit_service.record(
         session,
@@ -361,6 +412,7 @@ def seed_demo(
         email=user.email,
         inserted_prices=inserted_prices,
         inserted_events=inserted_events,
+        inserted_by_provider=dict(sorted(inserted_by_provider.items())),
         total_generated_events=len(raw_events),
         reset_performed=reset_performed,
     )
@@ -389,7 +441,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--events-per-day",
         type=int,
         default=100,
-        help="Deterministic events generated per day (1..10000).",
+        help="Deterministic events generated per day (1..50000).",
     )
     parser.add_argument("--seed", type=int, default=42, help="Deterministic PRNG seed.")
     parser.add_argument(
@@ -401,7 +453,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--reset",
         action="store_true",
-        help="Delete and recreate only the demo-prefixed workspace before seeding.",
+        help="Delete only the demo-prefixed workspace and leave 0 demo rows.",
     )
     parser.add_argument(
         "--confirm",
@@ -419,8 +471,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.days < 1 or args.days > 365:
         print("Error: --days must be between 1 and 365.", file=sys.stderr)
         return 2
-    if args.events_per_day < 1 or args.events_per_day > 10_000:
-        print("Error: --events-per-day must be between 1 and 10000.", file=sys.stderr)
+    if args.events_per_day < 1 or args.events_per_day > 50_000:
+        print("Error: --events-per-day must be between 1 and 50000.", file=sys.stderr)
         return 2
 
     settings = get_settings()
@@ -446,15 +498,31 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
 
-    try:
-        demo_password = ensure_cli_seed_allowed(settings, os.environ.get(DEMO_PASSWORD_ENV_VAR))
-    except SeedGuardError as exc:
-        print(f"Refused: {exc}", file=sys.stderr)
-        return 1
+    demo_password: str | None = None
+    if not args.reset:
+        try:
+            demo_password = ensure_cli_seed_allowed(settings, os.environ.get(DEMO_PASSWORD_ENV_VAR))
+        except SeedGuardError as exc:
+            print(f"Refused: {exc}", file=sys.stderr)
+            return 1
 
     session_factory = get_session_factory()
     with session_factory() as session:
         try:
+            _assert_safe_database(session, allow_test=False)
+            if args.reset:
+                deleted = reset_demo(session, workspace_slug=DEMO_WORKSPACE_SLUG)
+                print(
+                    "Demo reset completed:\n"
+                    f"  workspace_slug: {DEMO_WORKSPACE_SLUG}\n"
+                    f"  deleted:        {deleted}\n"
+                    "  usage_events:   0\n"
+                    "  model_prices:   0"
+                )
+                return 0
+
+            if demo_password is None:
+                raise SeedGuardError(f"{DEMO_PASSWORD_ENV_VAR} is required.")
             result = seed_demo(
                 session,
                 email=args.email,
@@ -462,7 +530,7 @@ def main(argv: list[str] | None = None) -> int:
                 days=args.days,
                 events_per_day=args.events_per_day,
                 seed=args.seed,
-                reset=args.reset,
+                reset=False,
             )
         except SeedGuardError as exc:
             session.rollback()
@@ -476,7 +544,8 @@ def main(argv: list[str] | None = None) -> int:
         f"  email:           {result.email}\n"
         f"  reset_performed: {result.reset_performed}\n"
         f"  inserted_prices: {result.inserted_prices}\n"
-        f"  inserted_events: {result.inserted_events}/{result.total_generated_events}"
+        f"  inserted_events: {result.inserted_events}/{result.total_generated_events}\n"
+        f"  per_provider:    {result.inserted_by_provider}"
     )
     return 0
 

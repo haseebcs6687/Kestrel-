@@ -16,7 +16,7 @@ from app.cli.seed_demo import (
     main,
     seed_demo,
 )
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.core.db import get_db, reset_db_connections
 from app.main import create_app
 from app.modules.audit.models import AuditLog
@@ -239,3 +239,14 @@ def test_cli_main_guards_dry_run_and_no_secret_logs(
 
     with pytest.raises(SeedGuardError, match="APP_ENV"):
         ensure_cli_seed_allowed(_make_settings("prod"), secret_pw)
+
+    # CLI refuses non-'_perf' database (e.g. kestrel / kestrel_test)
+    monkeypatch.undo()
+    get_settings.cache_clear()
+    reset_db_connections()
+    monkeypatch.setenv("KESTREL_DEMO_PASSWORD", secret_pw)
+    rc_db = main(["--confirm"])
+    db_err = capsys.readouterr()
+    assert rc_db == 1
+    assert "must end with '_perf'" in db_err.err
+    reset_db_connections()

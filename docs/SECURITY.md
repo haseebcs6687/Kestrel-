@@ -45,7 +45,7 @@ All authenticated requests decode the user UUID from `sub` and query PostgreSQL 
 
 ## 3. Operational & Security Audit Trail (ADR-025, ADR-027)
 
-- **PostgreSQL Audit Log**: Immutable append-only operational history stored in `audit_logs` table with primary key `BIGINT GENERATED ALWAYS AS IDENTITY`, foreign key `ON DELETE RESTRICT` on `workspace_id` to guarantee audit trail permanence, `ON DELETE SET NULL` on `actor_user_id`, and composite index `(workspace_id, created_at DESC)`.
+- **PostgreSQL Audit Log**: Immutable append-only operational history stored in `audit_logs` table with primary key `BIGINT GENERATED ALWAYS AS IDENTITY`, foreign key `ON DELETE RESTRICT` on `workspace_id` to guarantee audit trail permanence, `ON DELETE SET NULL` on `actor_user_id`, and composite index `(workspace_id, created_at DESC)`. Recorded action names and payload schemas are cataloged in [`AUDIT_ACTIONS.md`](AUDIT_ACTIONS.md).
 - **Recorded Security Events**:
   - `auth.register`: User and organization account initialization.
   - `auth.login`: User authentication success.
