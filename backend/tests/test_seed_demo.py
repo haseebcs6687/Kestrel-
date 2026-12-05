@@ -1,0 +1,241 @@
+"""Tests for deterministic demo seed CLI generation, idempotency, --reset, and safety guards."""
+
+import uuid
+from datetime import date
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.cli.seed_demo import (
+    DEMO_WORKSPACE_SLUG,
+    SeedGuardError,
+    ensure_cli_seed_allowed,
+    generate_events,
+    main,
+    seed_demo,
+)
+from app.core.config import Settings
+from app.core.db import get_db, reset_db_connections
+from app.main import create_app
+from app.modules.audit.models import AuditLog
+from app.modules.auth.models import Role, User
+from app.modules.auth.security import hash_password
+from app.modules.pricing.models import ModelPrice
+from app.modules.usage.models import UsageEvent
+from app.modules.workspaces.models import Workspace
+
+
+def test_generate_events_is_deterministic_and_uses_demo_prefixes() -> None:
+    """Identical (days, events_per_day, seed, reference_date) produces identical telemetry."""
+    ref = date(2026, 12, 1)
+    first = generate_events(days=5, events_per_day=20, seed=42, reference_date=ref)
+    second = generate_events(days=5, events_per_day=20, seed=42, reference_date=ref)
+    other_seed = generate_events(days=5, events_per_day=20, seed=99, reference_date=ref)
+
+    assert len(first) == 100
+    assert first == second
+    assert first != other_seed
+    assert all(ev["app_name"].startswith("demo-") for ev in first)
+    assert all(ev["model"].startswith("demo-") for ev in first)
+    assert all(ev["idempotency_key"].startswith("demo-seed-42-") for ev in first)
+
+
+def test_seed_demo_idempotency_login_pricing_and_scoped_reset(
+    db_session: Session,
+) -> None:
+    """Verify seeding, idempotent rerun, auth login, unpriced model, and safe --reset isolation."""
+    # Pre-existing unrelated workspace that MUST remain completely untouched across --reset
+    other_ws = Workspace(name="Protected WS", slug=f"protected-{uuid.uuid4().hex[:6]}")
+    db_session.add(other_ws)
+    db_session.flush()
+    other_user = User(
+        workspace_id=other_ws.id,
+        email="protected@example.com",
+        password_hash=hash_password("ProtectedPass123!"),
+        role=Role.ADMIN.value,
+        is_active=True,
+    )
+    db_session.add(other_user)
+    db_session.commit()
+
+    ref = date(2026, 12, 1)
+    demo_pw = "DemoSecretPass_99!"
+    res1 = seed_demo(
+        db_session,
+        email="demo@example.com",
+        password=demo_pw,
+        days=3,
+        events_per_day=25,
+        seed=42,
+        reset=False,
+        reference_date=ref,
+    )
+    assert res1.workspace_slug == DEMO_WORKSPACE_SLUG
+    assert res1.inserted_prices == 3
+    assert res1.inserted_events == 75
+
+    # Re-running without --reset is strictly idempotent
+    res2 = seed_demo(
+        db_session,
+        email="demo@example.com",
+        password=demo_pw,
+        days=3,
+        events_per_day=25,
+        seed=42,
+        reset=False,
+        reference_date=ref,
+    )
+    assert res2.inserted_prices == 0
+    assert res2.inserted_events == 0
+
+    # Verify priced vs unpriced rows & audit log exist cleanly
+    ws_id = uuid.UUID(res1.workspace_id)
+    priced_count = db_session.scalar(
+        select(func.count(UsageEvent.id)).where(
+            UsageEvent.workspace_id == ws_id,
+            UsageEvent.cost_basis == "list_price",
+        )
+    )
+    assert priced_count is not None and priced_count > 0
+
+    audit_row = db_session.scalar(
+        select(AuditLog).where(
+            AuditLog.workspace_id == ws_id,
+            AuditLog.action == "demo.seed",
+        )
+    )
+    assert audit_row is not None
+    assert demo_pw not in str(audit_row.details)
+
+    # Verify demo user can log in via TestClient
+    reset_db_connections()
+    app = create_app()
+    app.dependency_overrides[get_db] = lambda: db_session
+    with TestClient(app) as tc:
+        login_resp = tc.post(
+            "/api/v1/auth/login",
+            json={"email": "demo@example.com", "password": demo_pw},
+        )
+        assert login_resp.status_code == 200
+        tok = login_resp.json()["access_token"]
+        unpriced = tc.get(
+            "/api/v1/pricing/unpriced",
+            headers={"Authorization": f"Bearer {tok}"},
+        ).json()
+        assert any(item["model"] == "demo-unpriced-preview" for item in unpriced)
+    app.dependency_overrides.clear()
+    reset_db_connections()
+
+    # Verify --reset recreates demo workspace while preserving protected WS
+    res3 = seed_demo(
+        db_session,
+        email="demo@example.com",
+        password=demo_pw,
+        days=2,
+        events_per_day=10,
+        seed=7,
+        reset=True,
+        reference_date=ref,
+    )
+    assert res3.reset_performed is True
+    assert res3.inserted_prices == 3
+    assert res3.inserted_events == 20
+
+    # Old demo events replaced cleanly, protected WS intact
+    new_ws_id = uuid.UUID(res3.workspace_id)
+    assert new_ws_id != ws_id
+    assert (
+        db_session.scalar(
+            select(func.count(ModelPrice.id)).where(ModelPrice.workspace_id == new_ws_id)
+        )
+        == 3
+    )
+    assert db_session.scalar(select(Workspace).where(Workspace.id == other_ws.id)) is not None
+    assert db_session.scalar(select(User).where(User.email == "protected@example.com")) is not None
+
+
+def test_seed_demo_guards_reject_unsafe_inputs(db_session: Session) -> None:
+    """Verify seed_demo rejects non-demo slugs, short passwords, and email ownership collisions."""
+    with pytest.raises(SeedGuardError, match="demo-"):
+        seed_demo(
+            db_session,
+            email="demo@example.com",
+            password="ValidLongPassword123!",
+            workspace_slug="prod-company",
+        )
+
+    with pytest.raises(SeedGuardError, match="at least 12"):
+        seed_demo(
+            db_session,
+            email="demo@example.com",
+            password="short",
+        )
+
+    # Collision guard when email belongs to another non-demo workspace
+    other_ws = Workspace(name="Real Org", slug=f"real-org-{uuid.uuid4().hex[:6]}")
+    db_session.add(other_ws)
+    db_session.flush()
+    db_session.add(
+        User(
+            workspace_id=other_ws.id,
+            email="demo@example.com",
+            password_hash=hash_password("RealUserPassword123!"),
+            role=Role.ADMIN.value,
+            is_active=True,
+        )
+    )
+    db_session.commit()
+
+    with pytest.raises(SeedGuardError, match="another non-matching workspace"):
+        seed_demo(
+            db_session,
+            email="demo@example.com",
+            password="ValidLongPassword123!",
+        )
+
+
+def test_cli_main_guards_dry_run_and_no_secret_logs(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Verify CLI refuses non-dev env, dry-runs without --confirm, and never prints secrets."""
+    secret_pw = "SuperSecretDemoPw_987654"  # noqa: S105
+
+    def _make_settings(env: str) -> Settings:
+        return Settings(
+            app_env=env,  # type: ignore[arg-type]
+            postgres_user="u",
+            postgres_password="p",  # noqa: S106
+            postgres_db="kestrel_test",
+            jwt_secret_key="a" * 40,
+        )
+
+    # Refuses prod & test
+    for env in ("prod", "test"):
+        monkeypatch.setattr("app.cli.seed_demo.get_settings", lambda e=env: _make_settings(e))
+        monkeypatch.setenv("KESTREL_DEMO_PASSWORD", secret_pw)
+        rc = main(["--confirm"])
+        captured = capsys.readouterr()
+        assert rc == 1
+        assert "Refused" in captured.err
+        assert secret_pw not in captured.out + captured.err
+
+    # Dry run without --confirm in dev exits 0 without touching DB
+    monkeypatch.setattr("app.cli.seed_demo.get_settings", lambda: _make_settings("dev"))
+    monkeypatch.delenv("KESTREL_DEMO_PASSWORD", raising=False)
+    rc_dry = main(["--days", "2", "--events-per-day", "10"])
+    dry_out = capsys.readouterr()
+    assert rc_dry == 0
+    assert "DRY RUN" in dry_out.out
+
+    # Missing/short password rejected when --confirm is given
+    monkeypatch.setenv("KESTREL_DEMO_PASSWORD", "too-short")
+    rc_pw = main(["--confirm"])
+    pw_err = capsys.readouterr()
+    assert rc_pw == 1
+    assert "too-short" not in pw_err.out + pw_err.err
+
+    with pytest.raises(SeedGuardError, match="APP_ENV"):
+        ensure_cli_seed_allowed(_make_settings("prod"), secret_pw)

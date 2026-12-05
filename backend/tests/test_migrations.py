@@ -284,3 +284,49 @@ def test_migration_0004_upgrade_downgrade_and_indexes(throwaway_db: Engine) -> N
     command.downgrade(alembic_cfg, "base")
     command.upgrade(alembic_cfg, "head")
     command.check(alembic_cfg)
+
+
+def test_migration_0005_upgrade_downgrade_and_constraints(throwaway_db: Engine) -> None:
+    """Verify migration 0005 creates model_prices with constraints and downgrades cleanly."""
+    alembic_ini_path = REPO_ROOT / "backend" / "alembic.ini"
+    alembic_cfg = Config(str(alembic_ini_path))
+    alembic_cfg.set_main_option("script_location", str(REPO_ROOT / "backend" / "migrations"))
+    alembic_cfg.attributes["sqlalchemy_url"] = throwaway_db.url
+
+    # 1. Ensure head (0005)
+    command.upgrade(alembic_cfg, "head")
+    inspector = inspect(throwaway_db)
+    assert "model_prices" in inspector.get_table_names()
+
+    cols = {col["name"] for col in inspector.get_columns("model_prices")}
+    assert cols == {
+        "id",
+        "workspace_id",
+        "provider",
+        "model",
+        "input_per_1m_usd",
+        "output_per_1m_usd",
+        "source_url",
+        "effective_from",
+        "created_by_user_id",
+        "created_at",
+    }
+
+    uniques = [u["name"] for u in inspector.get_unique_constraints("model_prices")]
+    assert "uq_model_prices_workspace_provider_model_effective_from" in uniques
+
+    checks = {c["name"] for c in inspector.get_check_constraints("model_prices")}
+    assert "ck_model_prices_input_per_1m_usd_non_negative" in checks
+    assert "ck_model_prices_output_per_1m_usd_non_negative" in checks
+    assert "ck_model_prices_source_url_max_length" in checks
+
+    # 2. Downgrade one step to 0004
+    command.downgrade(alembic_cfg, "0004")
+    inspector_0004 = inspect(throwaway_db)
+    tables_0004 = inspector_0004.get_table_names()
+    assert "model_prices" not in tables_0004
+    assert "usage_events" in tables_0004
+
+    # 3. Re-upgrade to head and verify zero drift
+    command.upgrade(alembic_cfg, "head")
+    command.check(alembic_cfg)

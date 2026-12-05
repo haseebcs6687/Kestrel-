@@ -272,9 +272,10 @@ def seed_demo(
             .on_conflict_do_nothing(
                 constraint="uq_model_prices_workspace_provider_model_effective_from"
             )
+            .returning(ModelPrice.id)
         )
-        res = session.execute(stmt)
-        inserted_prices += int(res.rowcount or 0)
+        if session.scalar(stmt) is not None:
+            inserted_prices += 1
 
     session.flush()
     workspace_prices = session.scalars(
@@ -329,9 +330,10 @@ def seed_demo(
                 index_elements=["workspace_id", "idempotency_key"],
                 index_where=text("idempotency_key IS NOT NULL"),
             )
+            .returning(UsageEvent.id)
         )
-        res = session.execute(insert_stmt)
-        inserted_events += int(res.rowcount or 0)
+        inserted_ids = session.scalars(insert_stmt).all()
+        inserted_events += len(inserted_ids)
 
     audit_service.record(
         session,
