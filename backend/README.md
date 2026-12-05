@@ -143,6 +143,11 @@ Alembic manages all schema evolution against PostgreSQL:
 | `POST` | `/api/v1/pricing/models` | Create workspace model pricing rule (`409` on same date duplicate) | Versioned `/api/v1` | Admin Only |
 | `GET` | `/api/v1/pricing/unpriced` | List unpriced `(provider, model)` pairs from trailing `days` (default `90`) | Versioned `/api/v1` | Bearer Token |
 | `POST` | `/api/v1/pricing/backfill` | Atomically backfill up to 50,000 unpriced usage events (`cost_basis='list_price'`) | Versioned `/api/v1` | Admin Only |
+| `GET` | `/api/v1/analytics/summary` | Current vs previous period usage, token split, cost coverage & latency percentiles | Versioned `/api/v1` | Bearer Token |
+| `GET` | `/api/v1/analytics/timeseries` | UTC-aligned zero-filled hourly or daily telemetry buckets (`generate_series`) | Versioned `/api/v1` | Bearer Token |
+| `GET` | `/api/v1/analytics/breakdown` | Top-K metrics grouped by `provider`, `model`, or `app` with request shares | Versioned `/api/v1` | Bearer Token |
+| `GET` | `/api/v1/analytics/latency-distribution` | Fixed-edge latency histogram over successful requests | Versioned `/api/v1` | Bearer Token |
+| `GET` | `/api/v1/analytics/cost-anomalies` | Detect daily app cost spikes relative to trailing median baseline | Versioned `/api/v1` | Bearer Token |
 | `GET` | `/api/v1/audit-logs` | Retrieve audit log entries (paginated) | Versioned `/api/v1` | Admin Only |
 | `GET` | `/docs` | Interactive Swagger API documentation (disabled in prod) | Unversioned root | Public |
 | `GET` | `/openapi.json`| OpenAPI 3.1 specification schema (disabled in prod) | Unversioned root | Public |
@@ -212,10 +217,12 @@ curl.exe -X POST http://127.0.0.1:8000/api/v1/pricing/backfill \
   -H "Content-Type: application/json" -d '{}'
 ```
 
-### Demo Data Seed CLI (Dev Only)
-See [`docs/PRICING.md`](../docs/PRICING.md) for all safety guards (`APP_ENV=dev`, `--confirm`, `KESTREL_DEMO_PASSWORD` >= 12 chars, `demo-` prefixes):
+### Demo Data Seed & Analytics Benchmark CLIs (Dev & `*_perf` DBs Only)
+See [`docs/PRICING.md`](../docs/PRICING.md) and [`docs/PERFORMANCE.md`](../docs/PERFORMANCE.md) for safety guards (`APP_ENV=dev`, `*_perf` database check, `--confirm`, `KESTREL_DEMO_PASSWORD` >= 12 chars):
 ```bash
 cd backend
+$env:POSTGRES_DB = "kestrel_perf"
 uv run python -m app.cli.seed_demo --days 30 --events-per-day 100
 uv run python -m app.cli.seed_demo --days 30 --events-per-day 100 --seed 42 --email demo@example.com --confirm
+uv run python -m app.cli.measure_analytics --repeats 20 --warmups 3 --output perf.json
 ```

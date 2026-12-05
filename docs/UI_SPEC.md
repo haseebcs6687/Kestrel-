@@ -104,10 +104,10 @@ Active route links set `aria-current="page"`.
 |---|---|---|---|---|
 | Login | Authenticate operator into workspace | `/api/v1/auth/login` | `AuthLayout`, `Card`, `Button`, alert | M10b |
 | Register | Provision new admin user & workspace | `/api/v1/auth/register` | `AuthLayout`, `Card`, field validation | M10b |
-| Dashboard | Executive summary of usage, cost & health | Usage and cost summaries | `StatCard`, `ChartCard`, `DeltaBadge`, `RangeTabs` | M12 |
-| Usage | Searchable feed & token volume breakdown | `/api/v1/usage/events` & analytics | `RangeTabs`, `ChartCard`, `SimpleTable`, filters | M12 |
-| Costs | Workspace spend by model, app & provider | `/api/v1/pricing/{models,unpriced,backfill}` (M11a) & analytics (M11b) | `StatCard`, `ChartCard`, `ProgressBarList` | M12 |
-| Performance | Latency, p95 duration & error trends | Analytics endpoints | `StatCard`, `ChartCard`, `StatusDot` | M12 |
+| Dashboard | Executive summary of usage, cost & health | `/api/v1/analytics/{summary,timeseries,breakdown}` | `StatCard`, `ChartCard`, `DeltaBadge`, `RangeTabs` | M12 |
+| Usage | Searchable feed & token volume breakdown | `/api/v1/usage/events` & `/api/v1/analytics/breakdown` | `RangeTabs`, `ChartCard`, `SimpleTable`, filters | M12 |
+| Costs | Workspace spend by model, app & provider | `/api/v1/analytics/{breakdown,cost-anomalies}` & `/api/v1/pricing/unpriced` (every cost figure must display `cost_coverage`) | `StatCard`, `ChartCard`, `ProgressBarList` | M12 |
+| Performance | Latency, p95 duration & error trends | `/api/v1/analytics/{timeseries,latency-distribution,breakdown}` | `StatCard`, `ChartCard`, `StatusDot` | M12 |
 | Providers | Configure model pricing & provider defaults | `/api/v1/pricing/*` (M11a) & provider endpoints | `SimpleTable`, `Card`, `Button` | M13 |
 | Alerts | Alert rules, thresholds & incident log | Alert endpoints | `SimpleTable`, `Badge`, `StatusDot` | M14 |
 | API Keys | Create, list & revoke workspace ingest keys | `/api/v1/api-keys` | `SimpleTable`, `Button`, reveal-once modal | M15 |

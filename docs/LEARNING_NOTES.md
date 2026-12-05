@@ -5,6 +5,23 @@ Each entry follows: Concept | Definition | Why it matters | How we used it | Arc
 
 ---
 
+## Learning Notes — Milestone 11b: On-Demand Analytics, Percentiles, EXPLAIN ANALYZE & Query Safety
+
+- **Concepts Covered**: Percentiles vs averages (ADR-011), continuous interpolation (`percentile_cont`), zero-filling via `generate_series`, UTC calendar alignment across session timezones, success-only latency filters, `EXPLAIN (ANALYZE, BUFFERS)`, indexes vs rollup tables, measuring before optimizing, and bound SQL parameters + `SET LOCAL statement_timeout`.
+- **Architecture & Decisions**:
+  - *Continuous Percentiles vs Averages*: Averages can never recover tail behavior, and percentiles cannot be averaged across time buckets (`UsageEvent` raw rows remain necessary alongside `percentile_cont` within group). Latency statistics filter `status = 'success'` so fast-failing errors never deflate tail latency.
+  - *UTC Bucketing & Zero-Fill*: Converting `TIMESTAMPTZ` to UTC (`AT TIME ZONE 'UTC'`) before `date_trunc` + `generate_series` keeps bucket boundaries identical even when DB session `TIME ZONE` is `'Asia/Karachi'`, while `LEFT JOIN` zero-fills quiet hours/days.
+  - *EXPLAIN, Indexes vs Rollups & Measurement*: `EXPLAIN (ANALYZE, BUFFERS)` exposes actual planner node types, external disk sorts, JIT time, and heap buffer hits (`Seq Scan` wins on high-selectivity single-tenant 30d scans, while `ix_usage_events_workspace_id_occurred_at` serves top-50 feeds in `< 1 ms`). Empirical `kestrel_perf` testing proved raw scans easily beat targets without adding `usage_hourly` write amplification.
+  - *Query Safety*: Strict parameter binding (`sqlalchemy.text` placeholders + whitelisted identifiers only) blocks SQLi payloads cleanly, while `set_config('statement_timeout', '10s', true)` caps runaway scans (HTTP `503`).
+- **Interview Questions**:
+  1. *Q: Why can't you compute hourly workspace `p95` across a week by averaging daily `p95` values?* A: Quantiles are non-linear order statistics; averaging bucket quantiles loses weight distribution and ignores sample skew.
+  2. *Q: How does `percentile_cont(0.95)` differ from `percentile_disc(0.95)`?* A: `percentile_cont` linearly interpolates between adjacent ordered values (`[400, 500]` -> `480.0`), whereas `percentile_disc` snaps to an existing sample.
+  3. *Q: Why did PostgreSQL choose `Seq Scan` instead of an index for a 30-day workspace aggregate?* A: When 97% of heap pages match the predicate, sequential reading beats random index-to-heap lookups.
+  4. *Q: Why measure real workloads before adding summary rollup tables?* A: Premature rollups double write paths, complicate idempotent/backfill consistency, and often aren't needed if on-demand queries already meet latency budgets.
+- **Revision Summary**: M11b ships all 5 analytics endpoints with empirical PostgreSQL verification and measured scaling baselines.
+
+---
+
 ## Learning Notes — Milestone 11a: Exact Pricing Arithmetic, Snapshots, SQL Backfill & Seed Guards
 
 - **Concepts Covered**: `Decimal` vs binary `float` monetary math, `NUMERIC(18, 8)` half-up parity between Python and PostgreSQL, immutable telemetry cost snapshots, atomic `LATERAL` SQL backfill with batch caps, `psycopg3` multi-row `.returning()` counts vs `rowcount == -1`, and fail-closed dev seed CLIs.

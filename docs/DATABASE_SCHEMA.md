@@ -202,7 +202,7 @@ Additive hourly aggregation rollups.
 - `estimated_cost_usd`: `NUMERIC(18, 8) NOT NULL`
 - `latency_ms_sum`: `BIGINT NOT NULL`
 - **Primary Key**: `(workspace_id, bucket_start, provider, model, app_name)`
-- **Status**: Planned
+- **Status**: Planned (deferred; ADR-044 — raw on-demand queries against `usage_events` satisfy Milestone 11b targets in [`PERFORMANCE.md`](PERFORMANCE.md); revisit only when empirical measurements justify pre-aggregation)
 
 ### 9. `alert_rules`
 Operational alert thresholds and evaluation configuration.

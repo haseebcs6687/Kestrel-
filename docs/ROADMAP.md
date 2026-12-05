@@ -29,8 +29,8 @@ Kestrel AI Control Center is built according to a layered, defense-in-depth arch
 | **M10a** | Frontend Foundations & Design System | Vite + React + TypeScript SPA (`frontend/`), extracted WCAG AA light/dark tokens, layout shell, base & chart components, dev-only `/design-system`, tests, and CI job. | **Complete** |
 | **M10b** | Frontend Auth & Session Flow | Memory-only JWT access tokens, HttpOnly refresh cookie (`X-Kestrel-Client: web`), single-flight + Web Locks, `AuthProvider`, route guards, `safeNextPath`, `/login`, `/register`, and `UserMenu`. | **Complete** |
 | **M11a** | Model Pricing, Snapshots, Backfill & Demo Seed | `model_prices` (migration `0005`), exact `Decimal` cost calculation & plain-string JSON, `/api/v1/pricing/{models,unpriced,backfill}`, ingest cost snapshotting, and dev-only deterministic `app.cli.seed_demo`. | **Complete** |
-| **M11b** | Analytics Summary & Time-Series API | `usage_hourly` / read analytics endpoints for dashboard, cost, usage, and performance views. | **Next** |
-| **M12** | Usage Analytics & Rollups | `usage_hourly` pre-aggregated summaries, time-series rollups, spend velocity, and percentile latency queries. | Pending |
+| **M11b** | Analytics API & Performance Verification | `/api/v1/analytics/{summary,timeseries,breakdown,latency-distribution,cost-anomalies}` on raw `usage_events`, `statement_timeout`, and `kestrel_perf` measurement (`docs/PERFORMANCE.md`; `usage_hourly` deferred). | **Complete** |
+| **M12** | Dashboard & Analytics UI | Dashboard, Usage, Costs & Performance frontend pages (awaiting author screenshots for layout/visual confirmation; **M9b** stays ON HOLD). | **Next** |
 | **M13** | Alert Rules & Incident Engine | Threshold condition evaluation for spend, error rate, and latency spikes; deduplicated incident lifecycle. | Pending |
 | **M14** | Alert Webhooks & Dispatcher | Outbound webhook delivery system (Slack, Discord, generic webhooks) with retry policies and signature headers. | Pending |
 | **M15** | Rate Limiting & Edge Hardening | Redis sliding-window rate limiting on auth and ingestion routes, CORS policy, and security headers. | Pending |

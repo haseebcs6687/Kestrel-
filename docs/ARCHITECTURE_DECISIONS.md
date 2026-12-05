@@ -432,3 +432,25 @@
 - **Decision**: Implement `python -m app.cli.seed_demo` (`app/cli/seed_demo.py`) using seeded `random.Random(seed)` generation (`--days`, `--events-per-day`, `--seed`, `--email`, `--reset`, `--confirm`) guarded by mandatory `settings.app_env == "dev"`, mandatory `--confirm` opt-in (defaulting to a zero-write dry run), external `KESTREL_DEMO_PASSWORD` (>= 12 chars) without any default literal, strict `demo-` prefixes across workspace slug/app/model names, idempotent 5,000-row chunked `ON CONFLICT DO NOTHING` inserts, scoped `--reset` restricted exclusively to the matching `demo-` workspace, and `demo.seed` audit trail entries.
 - **Consequences**:
   - Developers can reproducibly seed and reset demo environments safely with zero impact on pre-existing dev workspaces and zero hardcoded credentials.
+
+---
+
+## ADR-044: Analytics computed on demand from raw `usage_events` with `percentile_cont`; the `usage_hourly` rollup stays deferred until measurements justify it
+
+- **Status**: Accepted (2026-12-05)
+- **Context**: Introducing `/api/v1/analytics/*` raises the question of maintaining pre-aggregated `usage_hourly` rollup tables alongside ingestion vs querying raw `usage_events` directly with continuous percentiles (`percentile_cont`). Adding write-amplified rollups early complicates idempotency, backfill synchronization, and non-additive percentile latency math (ADR-011).
+- **Decision**: Compute all summary, timeseries, breakdown, latency-distribution, and cost-anomaly metrics directly from raw `usage_events` on read, deferring `usage_hourly` until workload measurements on realistic volumes cross latency thresholds (see `docs/PERFORMANCE.md`).
+- **Consequences**:
+  - Eliminates rollup drift after historical pricing backfills and enables exact continuous latency percentiles (`p50`, `p95`, `p99`) on any arbitrary UTC slice.
+  - Read cost grows linearly with event volume in the scanned window, bounded by range limits and statement timeouts.
+
+---
+
+## ADR-045: Analytics API contract: UTC buckets, `from` inclusive and `to` exclusive, success-only latency, previous-period comparison, zero-filled series, always-reported cost coverage, bound-parameter SQL with a statement timeout
+
+- **Status**: Accepted (2026-12-05)
+- **Context**: Observability dashboards and operators need unambiguous period alignment, fair latency baselines unaffected by fast-failing errors, transparent reporting of unpriced telemetry, and defense-in-depth against SQL injection or runaway range scans.
+- **Decision**: Standardize all `/api/v1/analytics/*` endpoints on UTC half-open `[from, to)` windows (span `<= 92d`; hourly series `<= 14d`; naive datetimes rejected with `422`), previous equal-length period comparison on `/summary`, `generate_series` UTC zero-fill with `partial` boundary flags on `/timeseries`, success-only (`status = 'success'`) `percentile_cont` latency, always-present `priced_requests` / `unpriced_requests` / `cost_coverage` with plain 8-decimal string money serialization, and single-helper bound-parameter SQL (`analytics_query`) enforcing `SET LOCAL statement_timeout = '10s'` mapped to HTTP `503`.
+- **Consequences**:
+  - Guarantees consistent totals between `/summary`, `/timeseries`, and complete `/breakdown` responses across arbitrary server timezones.
+  - Protects shared PostgreSQL capacity via hard statement timeouts while keeping cost coverage transparent alongside every spend figure.

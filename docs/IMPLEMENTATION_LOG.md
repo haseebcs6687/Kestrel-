@@ -1,5 +1,20 @@
 # Implementation Log — Kestrel AI Control Center
 
+## 2026-12-05 — Milestone 11b: Analytics API, Statement Timeouts & Performance Benchmarking
+
+### Objectives
+- Step 0 & Part 0 — Milestone 11a Reconciliation:
+  - Restored stale IDE buffer `docs/PROJECT_CONTEXT.md` at the author's request; created disposable scratch database `kestrel_perf` leaving dev DB `kestrel` strictly read-only.
+  - Collected missing M11a evidence (Alembic history, pytest collected IDs, Vitest list), authored `docs/AUDIT_ACTIONS.md` directly from `audit_service.record` call sites, reconciled `docs/PRICING.md`/`docs/SECURITY.md`, added `_perf` guard, `demo-summarizer` spike, and reset-only `--reset` behavior in `seed_demo.py`, verified Smoke 1 (`0.00009000` / `None`) + Seed CLI inside `kestrel_perf`, and confirmed `994bc17` JS bundle size (`500.44 kB`) already included M10b auth changes (unchanged dependencies to `HEAD`).
+- Analytics API & Tests (`backend/app/modules/analytics/`, `backend/tests/test_analytics.py`):
+  - Implemented `summary` (current vs previous period), `timeseries` (UTC-aligned `generate_series` zero-fill, `partial` edge flags, `hour<=14d` / `day<=92d`), `breakdown` (`by=provider|model|app`, 5 sort keys, `total_groups`, `share_of_requests`), `latency-distribution` (8 fixed buckets over successes), and `cost-anomalies` (trailing median baseline >= 3 active days).
+  - Enforced bound-parameter SQL inside `analytics_query(db)` setting `statement_timeout='10s'` mapped to HTTP `503`.
+  - Added 9 comprehensive PostgreSQL tests covering hand-verified math, `Asia/Karachi` TZ alignment, boundaries, `seed_demo` Python oracle parity, SQLi safety, tenant isolation, timeout `503`, and source scan confirming zero floats on money (`231` backend tests total).
+- Benchmarking, Decision Rule & Documentation:
+  - Built `app.cli.measure_analytics` (`_perf` + `APP_ENV=dev` guarded), seeded & benchmarked Tier 1 (`120k`) and Tier 2 (`600k`) in `kestrel_perf` with `EXPLAIN (ANALYZE, BUFFERS)`, recorded results in `docs/PERFORMANCE.md` (decision rule triggered no Migration `0006` because Tier 1 30d p95 stayed below `1,000 ms`), dropped `kestrel_perf`, confirmed dev DB counts identical to baseline, authored `docs/ANALYTICS.md` and `ADR-044`/`ADR-045`.
+
+---
+
 ## 2026-12-05 — Milestone 11a: Model Pricing, Cost Snapshots, Backfill & Demo Seed CLI
 
 ### Objectives

@@ -17,9 +17,10 @@
   - Milestone 10a: Frontend foundation & design system (`frontend/` Vite + React + TypeScript strict + Tailwind v4 + shadcn/ui + self-hosted IBM Plex Sans + Apache ECharts + `/design-system` + `docs/UI_SPEC.md` + frontend CI job) (Tag: `m10a-frontend-foundation`).
   - Milestone 10b: Frontend authentication & session flow (memory-only `tokenStore.ts`, `apiFetch` single-flight + Web Locks refresh, `AuthProvider` StrictMode-safe bootstrap, `RequireAuth`/`PublicOnly` + `safeNextPath`, `/login`, `/register`, `UserMenu`, and 35 passing Vitest tests) (Tag: `m10b-login-session`).
   - Milestone 11a: Model pricing rules (`model_prices`, migration `0005`), exact `Decimal` cost math & plain-string JSON serialization, `/api/v1/pricing/{models,unpriced,backfill}`, live ingest price snapshotting, dev-only deterministic demo seed CLI (`app.cli.seed_demo`), and 222 passing backend PostgreSQL tests (Tag: `m11a-pricing-seed`).
-- **Current Milestone**: Milestone 11a complete (Milestone 9b remains ON HOLD pending the author's RAG app details).
+  - Milestone 11b: Workspace analytics API (`/api/v1/analytics/{summary,timeseries,breakdown,latency-distribution,cost-anomalies}`), `statement_timeout` protection, 9 new analytics PostgreSQL tests (231 total backend tests), `docs/AUDIT_ACTIONS.md`, `docs/ANALYTICS.md`, `docs/PERFORMANCE.md` benchmarked against scratch `kestrel_perf`, and ADR-044/045 (Tag: `m11b-analytics-api`).
+- **Current Milestone**: Milestone 11b complete (Milestone 9b remains ON HOLD pending the author's RAG app details).
 - **Known Bugs**: None.
-- **Next Action**: Milestone 11b — Analytics summary & time-series endpoints — or Milestone 9b once RAG app path/library/provider are supplied.
+- **Next Action**: Milestone 12 — Frontend Dashboard, Usage, Costs & Performance pages (awaiting author screenshots) — or Milestone 9b once RAG app path/library/provider are supplied.
 
 ## Development Workflow
 - **Direct-to-Main**: Development proceeds directly on branch `main` using Conventional Commits. No feature branch overhead or pull request delays for solo implementation.
@@ -31,6 +32,7 @@
   3. From repo root: `python scripts/secret_scan.py`, literal git grep for `POSTGRES_PASSWORD` and `JWT_SECRET_KEY`, `docker run --rm -v "${PWD}:/repo" ghcr.io/gitleaks/gitleaks:latest detect --source /repo --redact --no-banner`, and `actionlint` if `.github/workflows/ci.yml` changed
   4. **CI Verification (`head_sha`)**: Every CI poll output must verify `head_sha=<sha> expected=<git rev-parse HEAD> match=<True|False>` before trusting job results.
   5. **Report Hygiene**: Assemble final milestone reports programmatically from `$env:TEMP\evidence\*` files into `$env:TEMP\evidence\final_report.md` (never manually retyping hashes, counts, test IDs, or step tables).
+  6. **Scratch Database Isolation (`*_perf`)**: Never modify, seed, or smoke-test the dev database `kestrel`; create a disposable scratch database (`kestrel_perf`, dropped afterwards) for seeding/measurement tools (enforced via `current_database().endswith("_perf")`).
 
 ## Architecture & Technology Summary
 1. Modular monolith architecture with a separate worker process sharing database models and code.
@@ -54,6 +56,12 @@ backend/
       models_registry.py    # Centralized model registry for Alembic discovery
       tenancy.py            # WorkspaceScopedRepository multi-tenant base class
     modules/
+      analytics/            # Usage summary, timeseries, breakdown, latency distribution & anomalies
+        params.py
+        queries.py
+        router.py
+        schemas.py
+        service.py
       audit/                # Operational and security audit logging
         models.py           # AuditLog model with composite indexing
         repository.py       # Workspace-scoped audit log querying
@@ -93,7 +101,8 @@ backend/
       0004_create_api_keys_and_usage_events.py
       0005_create_model_prices.py
   cli/
-    seed_demo.py            # Dev-only deterministic demo seed CLI with --confirm & password guard
+    measure_analytics.py    # Dev & *_perf database analytics benchmark CLI
+    seed_demo.py            # Dev & *_perf deterministic demo seed CLI with --confirm & password guard
   tests/
     conftest.py             # TestClient, kestrel_test DB engine, and savepoint fixtures
     test_audit.py           # Audit service, sanitization, and endpoint RBAC/isolation tests
