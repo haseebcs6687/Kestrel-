@@ -1,6 +1,6 @@
 """Pydantic response schemas for workspace analytics endpoints."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -77,3 +77,73 @@ class TimeseriesResponse(BaseModel):
 
     interval: Literal["hour", "day"]
     points: list[TimeseriesPoint]
+
+
+class BreakdownItem(BaseModel):
+    """Aggregated group metrics returned by the breakdown endpoint."""
+
+    provider: str | None
+    model: str | None
+    app_name: str | None
+    requests: int
+    errors: int
+    error_rate: float
+    total_tokens: int
+    estimated_cost_usd: str
+    priced_requests: int
+    avg_latency_ms: float | None
+    p50_latency_ms: float | None
+    p95_latency_ms: float | None
+    share_of_requests: float
+
+
+class BreakdownResponse(BaseModel):
+    """Top-K breakdown response across provider, (provider, model), or app_name."""
+
+    by: Literal["provider", "model", "app"]
+    total_groups: int
+    items: list[BreakdownItem]
+
+
+class LatencyBucket(BaseModel):
+    """Histogram bucket [lower_ms, upper_ms) of successful request latency."""
+
+    lower_ms: int
+    upper_ms: int | None
+    count: int
+
+
+class LatencyDistributionResponse(BaseModel):
+    """Fixed-edge latency histogram over successful requests in the range."""
+
+    unit: Literal["ms"] = "ms"
+    successful_requests: int
+    buckets: list[LatencyBucket]
+
+
+class CostAnomalyParametersEcho(BaseModel):
+    """Effective detection parameters echoed by the cost-anomalies endpoint."""
+
+    factor: float
+    min_cost_usd: str
+    baseline_days: int
+
+
+class CostAnomalyItem(BaseModel):
+    """Single flagged (UTC day, app_name) spend anomaly entry."""
+
+    day: date
+    app_name: str
+    cost_usd: str
+    baseline_usd: str
+    ratio: float | None
+    requests: int
+
+
+class CostAnomaliesResponse(BaseModel):
+    """Detected daily application spend anomalies relative to trailing baseline median."""
+
+    parameters: CostAnomalyParametersEcho
+    note: str = "Costs are estimates at list price"
+    unpriced_requests: int
+    anomalies: list[CostAnomalyItem]

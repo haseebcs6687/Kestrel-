@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Annotated, Literal
 
 from fastapi import Depends, Query
@@ -12,6 +13,11 @@ MAX_RANGE_DAYS = 92
 MAX_HOUR_INTERVAL_DAYS = 14
 MAX_FUTURE_OFFSET = timedelta(minutes=5)
 DEFAULT_WINDOW = timedelta(hours=24)
+MAX_BREAKDOWN_LIMIT = 50
+MIN_ANOMALY_FACTOR = 2.0
+MAX_ANOMALY_FACTOR = 20.0
+MIN_BASELINE_DAYS = 3
+MAX_BASELINE_DAYS = 14
 
 
 def get_now() -> datetime:
@@ -39,6 +45,24 @@ class TimeseriesParams(AnalyticsFilters):
     """Validated timeseries query parameters including resolved bucket interval."""
 
     interval: Literal["hour", "day"] = "hour"
+
+
+@dataclass(frozen=True, slots=True)
+class BreakdownParams(AnalyticsFilters):
+    """Validated breakdown grouping, sorting, and limit parameters."""
+
+    by: Literal["provider", "model", "app"] = "provider"
+    sort: Literal["requests", "cost", "tokens", "errors", "p95"] = "requests"
+    limit: int = 10
+
+
+@dataclass(frozen=True, slots=True)
+class CostAnomalyParams(AnalyticsFilters):
+    """Validated cost-anomaly threshold and baseline window parameters."""
+
+    factor: float = 3.0
+    min_cost_usd: Decimal = Decimal("0.01")
+    baseline_days: int = 7
 
 
 def get_analytics_filters(
@@ -111,4 +135,42 @@ def get_timeseries_params(
         model=base.model,
         app_name=base.app_name,
         interval=resolved,
+    )
+
+
+def get_breakdown_params(
+    base: Annotated[AnalyticsFilters, Depends(get_analytics_filters)],
+    by: Annotated[Literal["provider", "model", "app"], Query()],
+    sort: Annotated[Literal["requests", "cost", "tokens", "errors", "p95"], Query()] = "requests",
+    limit: Annotated[int, Query(ge=1, le=MAX_BREAKDOWN_LIMIT)] = 10,
+) -> BreakdownParams:
+    """Resolve validated breakdown query parameters."""
+    return BreakdownParams(
+        from_ts=base.from_ts,
+        to_ts=base.to_ts,
+        provider=base.provider,
+        model=base.model,
+        app_name=base.app_name,
+        by=by,
+        sort=sort,
+        limit=limit,
+    )
+
+
+def get_cost_anomaly_params(
+    base: Annotated[AnalyticsFilters, Depends(get_analytics_filters)],
+    factor: Annotated[float, Query(ge=MIN_ANOMALY_FACTOR, le=MAX_ANOMALY_FACTOR)] = 3.0,
+    min_cost_usd: Annotated[Decimal, Query(ge=Decimal("0"), allow_inf_nan=False)] = Decimal("0.01"),
+    baseline_days: Annotated[int, Query(ge=MIN_BASELINE_DAYS, le=MAX_BASELINE_DAYS)] = 7,
+) -> CostAnomalyParams:
+    """Resolve validated cost-anomaly detection parameters."""
+    return CostAnomalyParams(
+        from_ts=base.from_ts,
+        to_ts=base.to_ts,
+        provider=base.provider,
+        model=base.model,
+        app_name=base.app_name,
+        factor=factor,
+        min_cost_usd=min_cost_usd,
+        baseline_days=baseline_days,
     )
