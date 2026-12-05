@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import UTC, datetime, time, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -304,7 +304,11 @@ def get_cost_anomalies(
         baseline_dec = _as_decimal(row["baseline_usd"])
         ratio: float | None = None
         if baseline_dec > Decimal("0"):
-            ratio = round(float(cost_dec / baseline_dec), 4)
+            ratio_decimal = (cost_dec / baseline_dec).quantize(
+                Decimal("0.0001"),
+                rounding=ROUND_HALF_UP,
+            )
+            ratio = float(ratio_decimal)
         anomalies.append(
             CostAnomalyItem(
                 day=row["day"],

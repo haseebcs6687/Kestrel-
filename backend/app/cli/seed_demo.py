@@ -31,7 +31,7 @@ DEMO_WORKSPACE_NAME = "Kestrel Demo Workspace"
 DEMO_WORKSPACE_SLUG = "demo-kestrel"
 DEMO_PASSWORD_ENV_VAR = "KESTREL_DEMO_PASSWORD"  # noqa: S105
 MIN_DEMO_PASSWORD_LEN = 12
-INSERT_CHUNK_SIZE = 5000
+INSERT_CHUNK_SIZE = 2000
 
 DEMO_APPS: tuple[str, ...] = (
     "demo-support-bot",
