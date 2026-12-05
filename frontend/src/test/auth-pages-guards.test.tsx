@@ -202,7 +202,7 @@ describe("Route guards, safeNextPath, Login/Register pages, UserMenu, and access
     const emailInput = await screen.findByLabelText("Email");
     const passwordInput = screen.getByLabelText("Password");
     const workspaceInput = screen.getByLabelText("Workspace name");
-    expect(document.title).toBe("Create account · Kestrel");
+    await waitFor(() => expect(document.title).toBe("Create account · Kestrel"));
     expect(passwordInput).toHaveAttribute("autocomplete", "new-password");
     expect(screen.getByText("12–128 characters")).toBeInTheDocument();
 
