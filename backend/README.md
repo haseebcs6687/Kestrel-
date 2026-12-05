@@ -217,12 +217,18 @@ curl.exe -X POST http://127.0.0.1:8000/api/v1/pricing/backfill \
   -H "Content-Type: application/json" -d '{}'
 ```
 
-### Demo Data Seed & Analytics Benchmark CLIs (Dev & `*_perf` DBs Only)
-See [`docs/PRICING.md`](../docs/PRICING.md) and [`docs/PERFORMANCE.md`](../docs/PERFORMANCE.md) for safety guards (`APP_ENV=dev`, `*_perf` database check, `--confirm`, `KESTREL_DEMO_PASSWORD` >= 12 chars):
+### Demo Data Seed (`seed_demo`) & Analytics Benchmark (`measure_analytics`) CLIs
+See [`docs/PRICING.md`](../docs/PRICING.md) and [`docs/PERFORMANCE.md`](../docs/PERFORMANCE.md) for safety guards (`APP_ENV=dev`, `demo-` workspace slug, `--confirm`, `KESTREL_DEMO_PASSWORD` >= 12 chars; `measure_analytics` remains restricted to `*_perf` scratch databases):
 ```bash
 cd backend
+# Seed demo data into the configured dev database (e.g. kestrel):
+$env:KESTREL_DEMO_PASSWORD = "<choose 12+ characters>"
+uv run python -m app.cli.seed_demo --days 30 --events-per-day 2000
+uv run python -m app.cli.seed_demo --days 30 --events-per-day 2000 --seed 42 --email demo@example.com --confirm
+# Optional: remove demo workspace/events cleanly:
+# uv run python -m app.cli.seed_demo --reset --confirm
+
+# Benchmark analytics strictly against a disposable *_perf database:
 $env:POSTGRES_DB = "kestrel_perf"
-uv run python -m app.cli.seed_demo --days 30 --events-per-day 100
-uv run python -m app.cli.seed_demo --days 30 --events-per-day 100 --seed 42 --email demo@example.com --confirm
 uv run python -m app.cli.measure_analytics --repeats 20 --warmups 3 --output perf.json
 ```

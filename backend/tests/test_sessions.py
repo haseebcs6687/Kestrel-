@@ -943,3 +943,60 @@ def test_rotated_token_replay_triggers_reuse_detection(
         )
     ).all()
     assert len(reuse_rows) == 1
+
+
+def test_refresh_writes_no_audit_row(auth_client: TestClient, db_session: Session) -> None:
+    """Verify routine /auth/refresh rotation writes zero audit rows (ADR-025)."""
+    _ws, user = _create_user(db_session, "no_audit_refresh@example.com")
+
+    login_resp = auth_client.post(
+        "/api/v1/auth/login",
+        json={"email": "no_audit_refresh@example.com", "password": "SuperSecretPassword123!"},
+    )
+    assert login_resp.status_code == 200
+
+    before_count = len(
+        db_session.scalars(select(AuditLog).where(AuditLog.workspace_id == user.workspace_id)).all()
+    )
+    assert before_count == 1
+
+    refresh_resp = auth_client.post(
+        "/api/v1/auth/refresh",
+        headers={CSRF_HEADER_NAME: CSRF_HEADER_VALUE},
+    )
+    assert refresh_resp.status_code == 200
+
+    refresh_rows = db_session.scalars(
+        select(AuditLog).where(
+            AuditLog.workspace_id == user.workspace_id,
+            AuditLog.action == "auth.refresh",
+        )
+    ).all()
+    assert refresh_rows == []
+    after_count = len(
+        db_session.scalars(select(AuditLog).where(AuditLog.workspace_id == user.workspace_id)).all()
+    )
+    assert after_count == before_count
+
+
+def test_login_audit_details_contain_no_email(auth_client: TestClient, db_session: Session) -> None:
+    """Verify auth.login audit row records actor_user_id without storing user email in details."""
+    target_email = "no_email_detail@example.com"
+    _ws, user = _create_user(db_session, target_email)
+
+    login_resp = auth_client.post(
+        "/api/v1/auth/login",
+        json={"email": target_email, "password": "SuperSecretPassword123!"},
+    )
+    assert login_resp.status_code == 200
+
+    audit_row = db_session.scalar(
+        select(AuditLog).where(
+            AuditLog.workspace_id == user.workspace_id,
+            AuditLog.action == "auth.login",
+        )
+    )
+    assert audit_row is not None
+    assert audit_row.actor_user_id == user.id
+    assert "email" not in (audit_row.details or {})
+    assert target_email not in str(audit_row.details)

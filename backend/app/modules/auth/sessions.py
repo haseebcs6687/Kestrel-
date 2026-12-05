@@ -150,17 +150,6 @@ def rotate_refresh_token(
     token.replaced_by_id = new_token.id
 
     access_token, _ = create_access_token(user.id)
-
-    audit_service.record(
-        db,
-        workspace_id=user.workspace_id,
-        action="auth.refresh",
-        actor_type="user",
-        actor_user_id=user.id,
-        target_type="session",
-        target_id=str(new_token.id),
-        details={"family_id": str(token.family_id)},
-    )
     db.commit()
     return access_token, new_raw, user
 

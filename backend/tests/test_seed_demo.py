@@ -239,14 +239,58 @@ def test_cli_main_guards_dry_run_and_no_secret_logs(
 
     with pytest.raises(SeedGuardError, match="APP_ENV"):
         ensure_cli_seed_allowed(_make_settings("prod"), secret_pw)
+    reset_db_connections()
 
-    # CLI refuses non-'_perf' database (e.g. kestrel / kestrel_test)
-    monkeypatch.undo()
+
+def test_seed_demo_function_enforces_dev_env(
+    monkeypatch: pytest.MonkeyPatch,
+    db_session: Session,
+) -> None:
+    """Verify seed_demo() enforces APP_ENV == 'dev'."""
+    secret_pw = "SuperSecretDemoPw_987654"  # noqa: S105
+    monkeypatch.setenv("APP_ENV", "prod")
+    get_settings.cache_clear()
+    try:
+        with pytest.raises(SeedGuardError, match="dev"):
+            seed_demo(db_session, password=secret_pw, days=1, events_per_day=2)
+    finally:
+        monkeypatch.undo()
+        get_settings.cache_clear()
+
+
+def test_seed_demo_allowed_on_non_perf_db_and_measure_still_refuses(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Verify seed_demo CLI works on non-_perf DB when dev while measure_analytics refuses."""
+    from app.cli import measure_analytics
+
+    secret_pw = "SuperSecretDemoPw_987654"  # noqa: S105
+    monkeypatch.setenv("POSTGRES_DB", "kestrel_test")
+    monkeypatch.setenv("APP_ENV", "dev")
+    monkeypatch.setenv("KESTREL_DEMO_PASSWORD", secret_pw)
     get_settings.cache_clear()
     reset_db_connections()
-    monkeypatch.setenv("KESTREL_DEMO_PASSWORD", secret_pw)
-    rc_db = main(["--confirm"])
-    db_err = capsys.readouterr()
-    assert rc_db == 1
-    assert "must end with '_perf'" in db_err.err
-    reset_db_connections()
+
+    try:
+        # 1. CLI seed_demo succeeds against kestrel_test (does NOT end with '_perf')
+        rc_seed = main(["--confirm", "--days", "1", "--events-per-day", "2"])
+        seed_out = capsys.readouterr()
+        assert rc_seed == 0, f"Expected rc=0 on non-_perf DB, got stderr={seed_out.err!r}"
+        assert "Demo seed completed:" in seed_out.out
+        assert secret_pw not in seed_out.out + seed_out.err
+
+        # 2. CLI --reset also succeeds against kestrel_test
+        rc_reset = main(["--reset", "--confirm"])
+        reset_out = capsys.readouterr()
+        assert rc_reset == 0, f"Expected reset rc=0, got stderr={reset_out.err!r}"
+        assert "deleted:        True" in reset_out.out
+
+        # 3. measure_analytics.py STILL keeps the '_perf' database-name guard
+        rc_measure = measure_analytics.main([])
+        measure_out = capsys.readouterr()
+        assert rc_measure == 1
+        assert "refusing: not a perf database" in measure_out.err
+    finally:
+        reset_db_connections()
+        get_settings.cache_clear()

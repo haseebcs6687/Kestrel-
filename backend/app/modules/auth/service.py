@@ -176,7 +176,6 @@ def authenticate(
         actor_user_id=user.id,
         target_type="user",
         target_id=str(user.id),
-        details={"email": user.email},
     )
     db.flush()
 

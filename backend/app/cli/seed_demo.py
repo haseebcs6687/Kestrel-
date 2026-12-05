@@ -201,15 +201,15 @@ def _delete_demo_workspace(session: Session, workspace: Workspace) -> None:
     session.flush()
 
 
-def _assert_safe_database(session: Session, *, allow_test: bool = False) -> str:
-    """Enforce database name safety guard (_perf required in CLI; _test allowed in pytest)."""
-    db_name = str(session.execute(text("SELECT current_database()")).scalar_one() or "")
-    allowed_suffixes = ("_perf", "_test") if allow_test else ("_perf",)
-    if not db_name.endswith(allowed_suffixes):
+def _assert_dev_and_demo_slug(workspace_slug: str) -> None:
+    """Enforce dev-only environment and demo-prefixed workspace slug guards (ADR-043)."""
+    settings = get_settings()
+    if settings.app_env != "dev":
         raise SeedGuardError(
-            f"Refusing demo seed against database '{db_name}'; name must end with '_perf'."
+            f"Refused: seed_demo is strictly dev-only (APP_ENV='{settings.app_env}')."
         )
-    return db_name
+    if not workspace_slug.startswith("demo-"):
+        raise SeedGuardError("Workspace slug must start with 'demo-'")
 
 
 def reset_demo(
@@ -218,9 +218,7 @@ def reset_demo(
     workspace_slug: str = DEMO_WORKSPACE_SLUG,
 ) -> bool:
     """Delete ONLY the demo-prefixed workspace and commit, leaving 0 demo rows."""
-    _assert_safe_database(session, allow_test=True)
-    if not workspace_slug.startswith("demo-"):
-        raise SeedGuardError("Workspace slug must start with 'demo-'")
+    _assert_dev_and_demo_slug(workspace_slug)
 
     existing_ws = session.scalar(select(Workspace).where(Workspace.slug == workspace_slug))
     if existing_ws is None:
@@ -244,12 +242,10 @@ def seed_demo(
     reference_date: date | None = None,
 ) -> SeedResult:
     """Populate deterministic demo workspace, user, pricing rules, and telemetry events."""
-    _assert_safe_database(session, allow_test=True)
+    _assert_dev_and_demo_slug(workspace_slug)
     normalized_email = email.strip().lower()
     if not normalized_email or "@" not in normalized_email:
         raise SeedGuardError("Demo email must be a valid email address")
-    if not workspace_slug.startswith("demo-"):
-        raise SeedGuardError("Workspace slug must start with 'demo-'")
     if len(password) < MIN_DEMO_PASSWORD_LEN:
         raise SeedGuardError(
             f"Demo password must be at least {MIN_DEMO_PASSWORD_LEN} characters long"
@@ -509,7 +505,6 @@ def main(argv: list[str] | None = None) -> int:
     session_factory = get_session_factory()
     with session_factory() as session:
         try:
-            _assert_safe_database(session, allow_test=False)
             if args.reset:
                 deleted = reset_demo(session, workspace_slug=DEMO_WORKSPACE_SLUG)
                 print(

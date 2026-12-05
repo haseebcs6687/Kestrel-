@@ -49,7 +49,6 @@ All authenticated requests decode the user UUID from `sub` and query PostgreSQL 
 - **Recorded Security Events**:
   - `auth.register`: User and organization account initialization.
   - `auth.login`: User authentication success.
-  - `auth.refresh`: Session rotation and access token reissue.
   - `auth.refresh_reuse_detected`: Security alarm triggering token family invalidation.
   - `auth.logout`: Session family revocation and cookie cleanup.
 - **Request-ID Correlation**: Automatically binds the active `structlog` request UUID to audit rows (`VARCHAR(64)` supporting full 64-character IDs) for cross-tier log and trace correlation.

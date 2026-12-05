@@ -7,9 +7,8 @@ Derived from `git grep -n -B2 -A8 "audit_service.record\|record(" -- backend/app
 | Action | Actor Type | Target Type | `details` Keys | Emitted By |
 |---|---|---|---|---|
 | `auth.register` | `user` | `user` | `workspace_slug`, `role` | `backend/app/modules/auth/service.py` |
-| `auth.login` | `user` | `user` | `email` | `backend/app/modules/auth/service.py` |
+| `auth.login` | `user` | `user` | `—` (actor user id suffices) | `backend/app/modules/auth/service.py` |
 | `auth.password_change` | `user` | `user` | `sessions_revoked` | `backend/app/modules/auth/service.py` |
-| `auth.refresh` | `user` | `session` | `family_id` | `backend/app/modules/auth/sessions.py` |
 | `auth.refresh_reuse_detected` | `user` | `session` | `family_id`, `reason` | `backend/app/modules/auth/sessions.py` |
 | `auth.logout` | `user` | `session` | `family_id` | `backend/app/modules/auth/sessions.py` |
 | `user.create` | `user` | `user` | `role` | `backend/app/modules/users/service.py` |

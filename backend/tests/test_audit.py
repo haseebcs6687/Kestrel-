@@ -255,7 +255,7 @@ def test_audit_log_action_filter(auth_client: TestClient, db_session: Session) -
         db_session, workspace_id=workspace.id, action="auth.logout", target_type="user"
     )
     audit_service.record(
-        db_session, workspace_id=workspace.id, action="auth.refresh", target_type="user"
+        db_session, workspace_id=workspace.id, action="auth.register", target_type="user"
     )
 
     token, _ = create_access_token(admin.id)
