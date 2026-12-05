@@ -1,9 +1,13 @@
-import { render, screen } from "@testing-library/react";
+import fs from "node:fs";
+import path from "node:path";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ThemeProvider } from "@/app/theme";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
 import { THEME_STORAGE_KEY } from "@/lib/storage";
+import DesignSystemPage from "@/pages/DesignSystemPage";
 
 describe("ThemeProvider and ThemeToggle", () => {
   beforeEach(() => {
@@ -66,5 +70,47 @@ describe("ThemeProvider and ThemeToggle", () => {
     expect(document.documentElement.classList.contains("dark")).toBe(false);
     await user.click(screen.getByRole("button", { name: /switch to dark theme/i }));
     expect(document.documentElement.classList.contains("dark")).toBe(true);
+  });
+
+  it("updates DesignSystemPage swatch computed values immediately when theme toggles", async () => {
+    const user = userEvent.setup();
+    const tokensCss = fs.readFileSync(
+      path.resolve(import.meta.dirname, "..", "styles", "tokens.css"),
+      "utf8",
+    );
+    const styleEl = document.createElement("style");
+    styleEl.textContent = tokensCss;
+    document.head.appendChild(styleEl);
+
+    try {
+      render(
+        <MemoryRouter>
+          <ThemeProvider>
+            <ThemeToggle />
+            <DesignSystemPage />
+          </ThemeProvider>
+        </MemoryRouter>,
+      );
+
+      expect(screen.getByText("--background / --foreground").closest("p")?.textContent).toContain(
+        "(#ffffff)",
+      );
+
+      await user.click(screen.getByRole("button", { name: /switch to dark theme/i }));
+      await waitFor(() => {
+        expect(screen.getByText("--background / --foreground").closest("p")?.textContent).toContain(
+          "(#313533)",
+        );
+      });
+
+      await user.click(screen.getByRole("button", { name: /switch to light theme/i }));
+      await waitFor(() => {
+        expect(screen.getByText("--background / --foreground").closest("p")?.textContent).toContain(
+          "(#ffffff)",
+        );
+      });
+    } finally {
+      styleEl.remove();
+    }
   });
 });

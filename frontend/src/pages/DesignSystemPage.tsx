@@ -1,5 +1,4 @@
-import { useMemo, useState } from "react";
-import { useTheme } from "@/app/theme";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { ChartCard } from "@/components/charts/ChartCard";
 import { DeltaBadge } from "@/components/common/DeltaBadge";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -141,13 +140,29 @@ const TOKEN_SWATCHES: TokenSwatchMeta[] = [
   },
 ];
 
+function subscribeHtmlClass(callback: () => void): () => void {
+  if (typeof document === "undefined" || typeof MutationObserver === "undefined") {
+    return () => {};
+  }
+  const observer = new MutationObserver(callback);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["class"],
+  });
+  return () => observer.disconnect();
+}
+
+function getHtmlClassSnapshot(): string {
+  return typeof document !== "undefined" ? document.documentElement.className : "";
+}
+
 export default function DesignSystemPage() {
-  const { theme } = useTheme();
+  const htmlClass = useSyncExternalStore(subscribeHtmlClass, getHtmlClassSnapshot, () => "");
   const [range, setRange] = useState<RangeOption>("7d");
   const [retryCount, setRetryCount] = useState(0);
 
   const computedColors = useMemo(() => {
-    void theme;
+    void htmlClass;
     if (typeof window === "undefined") return {};
     const styles = window.getComputedStyle(document.documentElement);
     const next: Record<string, string> = {};
@@ -156,7 +171,7 @@ export default function DesignSystemPage() {
       next[item.token] = styles.getPropertyValue(firstVar).trim();
     }
     return next;
-  }, [theme]);
+  }, [htmlClass]);
 
   const activeSeries = SERIES_BY_RANGE[range];
 

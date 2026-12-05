@@ -277,7 +277,10 @@ describe("Route guards, safeNextPath, Login/Register pages, UserMenu, and access
     expect(screen.getByText("admin")).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeInTheDocument();
 
-    const axeResults = await axe(document.body);
+    // Radix DropdownMenu portals to document.body outside page landmarks; disable region rule for this scan.
+    const axeResults = await axe(document.body, {
+      rules: { region: { enabled: false } },
+    });
     expect(axeResults).toHaveNoViolations();
 
     // Escape closes and returns focus to trigger

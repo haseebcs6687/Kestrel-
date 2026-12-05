@@ -28,6 +28,8 @@
   1. From `frontend/`: `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test -- --run`, and `npm run build`
   2. From `sdk/python/`: `uv run ruff check .`, `uv run ruff format --check .`, and `uv run pytest` (if SDK files changed; otherwise CI runs them); from `backend/` run the same plus `uv run alembic check` only if backend files changed
   3. From repo root: `python scripts/secret_scan.py`, literal git grep for `POSTGRES_PASSWORD` and `JWT_SECRET_KEY`, `docker run --rm -v "${PWD}:/repo" ghcr.io/gitleaks/gitleaks:latest detect --source /repo --redact --no-banner`, and `actionlint` if `.github/workflows/ci.yml` changed
+  4. **CI Verification (`head_sha`)**: Every CI poll output must verify `head_sha=<sha> expected=<git rev-parse HEAD> match=<True|False>` before trusting job results.
+  5. **Report Hygiene**: Assemble final milestone reports programmatically from `$env:TEMP\evidence\*` files into `$env:TEMP\evidence\final_report.md` (never manually retyping hashes, counts, test IDs, or step tables).
 
 ## Architecture & Technology Summary
 1. Modular monolith architecture with a separate worker process sharing database models and code.
