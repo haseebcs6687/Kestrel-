@@ -16,9 +16,10 @@
   - Milestone 9a: Standalone Python telemetry client SDK (`sdk/python/` `kestrel-client`), non-echoing 422 validation errors (ADR-034), contract test against real backend, and SDK CI job (Tag: `m9a-python-sdk`; reconciled Milestone 10a).
   - Milestone 10a: Frontend foundation & design system (`frontend/` Vite + React + TypeScript strict + Tailwind v4 + shadcn/ui + self-hosted IBM Plex Sans + Apache ECharts + `/design-system` + `docs/UI_SPEC.md` + frontend CI job) (Tag: `m10a-frontend-foundation`).
   - Milestone 10b: Frontend authentication & session flow (memory-only `tokenStore.ts`, `apiFetch` single-flight + Web Locks refresh, `AuthProvider` StrictMode-safe bootstrap, `RequireAuth`/`PublicOnly` + `safeNextPath`, `/login`, `/register`, `UserMenu`, and 35 passing Vitest tests) (Tag: `m10b-login-session`).
-- **Current Milestone**: Milestone 10b complete (Milestone 9b remains ON HOLD pending the author's RAG app details).
+  - Milestone 11a: Model pricing rules (`model_prices`, migration `0005`), exact `Decimal` cost math & plain-string JSON serialization, `/api/v1/pricing/{models,unpriced,backfill}`, live ingest price snapshotting, dev-only deterministic demo seed CLI (`app.cli.seed_demo`), and 222 passing backend PostgreSQL tests (Tag: `m11a-pricing-seed`).
+- **Current Milestone**: Milestone 11a complete (Milestone 9b remains ON HOLD pending the author's RAG app details).
 - **Known Bugs**: None.
-- **Next Action**: Milestone 11 — Pricing and analytics API (plus a clearly labelled demo-data seed script) — or Milestone 9b once RAG app path/library/provider are supplied.
+- **Next Action**: Milestone 11b — Analytics summary & time-series endpoints — or Milestone 9b once RAG app path/library/provider are supplied.
 
 ## Development Workflow
 - **Direct-to-Main**: Development proceeds directly on branch `main` using Conventional Commits. No feature branch overhead or pull request delays for solo implementation.
@@ -71,6 +72,13 @@ backend/
       platform/             # Liveness (/health) and readiness (/health/ready) probes
         router.py
         schemas.py
+      pricing/              # Model pricing rules, cost calculation, unpriced discovery & backfill
+        cost.py
+        models.py
+        repository.py
+        router.py
+        schemas.py
+        service.py
       users/                # User management (create, read, update, admin password reset)
         router.py           # /users endpoints (admin-restricted)
         schemas.py          # CreateUserRequest, UpdateUserRequest, SetPasswordRequest
@@ -82,6 +90,10 @@ backend/
       0001_create_workspaces_and_users.py
       0002_create_refresh_tokens_and_audit_logs.py
       0003_rebuild_audit_logs_to_match_schema_design.py
+      0004_create_api_keys_and_usage_events.py
+      0005_create_model_prices.py
+  cli/
+    seed_demo.py            # Dev-only deterministic demo seed CLI with --confirm & password guard
   tests/
     conftest.py             # TestClient, kestrel_test DB engine, and savepoint fixtures
     test_audit.py           # Audit service, sanitization, and endpoint RBAC/isolation tests

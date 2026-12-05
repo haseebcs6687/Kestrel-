@@ -411,3 +411,24 @@
 - **Decision**: Validate every redirect target with `safeNextPath` (accepting only single leading `/`, rejecting `//`, `\`, `://`, and control characters before and after URI decoding, defaulting to `/dashboard`), isolate `/login` and `/register` inside `PublicOnly` + `AuthLayout`, protect application screens under `RequireAuth`, and invoke `queryClient.clear()` on login, logout, and session expiration.
 - **Consequences**:
   - Prevents open redirects and cross-account client cache bleed cleanly by construction.
+
+---
+
+## ADR-042: Model pricing rules, exact Decimal cost arithmetic, immutable snapshots, plain decimal JSON strings, and SQL backfill
+
+- **Status**: Accepted (2026-12-05)
+- **Context**: Reporting token spend across multi-provider LLM workloads requires exact monetary precision without IEEE-754 floating-point drift, reproducible cost calculations between Python ingest and bulk PostgreSQL backfill, immunity against retroactive rate edits altering historical invoices, and explicit tracking of unpriced models.
+- **Decision**: Add workspace-scoped `model_prices` (Migration `0005`, `UNIQUE (workspace_id, provider, model, effective_from)`), resolve exact `(provider, model)` matches with max `effective_from <= UTC date(occurred_at)` at ingest time to freeze `input_price_per_1m_usd`, `output_price_per_1m_usd`, `estimated_cost_usd`, and `cost_basis='list_price'` on `usage_events`, compute costs solely with `decimal.Decimal` (`ROUND_HALF_UP` to 8 decimals) and matching SQL `ROUND(..., 8)`, serialize all USD amounts as plain 8-decimal JSON strings (no exponent), and implement `POST /api/v1/pricing/backfill` updating up to 50,000 `cost_basis='none'` rows atomically per request with `more_available` continuation.
+- **Consequences**:
+  - Historical event costs remain immutable even after future price changes or backfills.
+  - Python ingest and SQL backfill agree identically on every input with zero floating-point rounding discrepancies.
+
+---
+
+## ADR-043: Dev-only deterministic demo data seed CLI with multi-layer safety guards
+
+- **Status**: Accepted (2026-12-05)
+- **Context**: Demonstrating dashboards, unpriced model discovery, and pricing backfill requires realistic multi-week telemetry datasets while ensuring synthetic demo generators can never execute against production databases, overwrite existing user workspaces, commit hardcoded demo passwords, or drift nondeterministically.
+- **Decision**: Implement `python -m app.cli.seed_demo` (`app/cli/seed_demo.py`) using seeded `random.Random(seed)` generation (`--days`, `--events-per-day`, `--seed`, `--email`, `--reset`, `--confirm`) guarded by mandatory `settings.app_env == "dev"`, mandatory `--confirm` opt-in (defaulting to a zero-write dry run), external `KESTREL_DEMO_PASSWORD` (>= 12 chars) without any default literal, strict `demo-` prefixes across workspace slug/app/model names, idempotent 5,000-row chunked `ON CONFLICT DO NOTHING` inserts, scoped `--reset` restricted exclusively to the matching `demo-` workspace, and `demo.seed` audit trail entries.
+- **Consequences**:
+  - Developers can reproducibly seed and reset demo environments safely with zero impact on pre-existing dev workspaces and zero hardcoded credentials.

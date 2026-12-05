@@ -139,6 +139,10 @@ Alembic manages all schema evolution against PostgreSQL:
 | `POST`| `/api/v1/api-keys/{key_id}/revoke` | Idempotently revoke an API key | Versioned `/api/v1` | Admin Only |
 | `POST`| `/api/v1/ingest/events` | Ingest a single LLM telemetry event with idempotency | Versioned `/api/v1` | `X-API-Key` Header |
 | `GET` | `/api/v1/usage/events` | Paginated, filterable workspace usage event feed | Versioned `/api/v1` | Bearer Token |
+| `GET` | `/api/v1/pricing/models` | List workspace model pricing rules (`provider`, `model`, `effective_from DESC`) | Versioned `/api/v1` | Bearer Token |
+| `POST` | `/api/v1/pricing/models` | Create workspace model pricing rule (`409` on same date duplicate) | Versioned `/api/v1` | Admin Only |
+| `GET` | `/api/v1/pricing/unpriced` | List unpriced `(provider, model)` pairs from trailing `days` (default `90`) | Versioned `/api/v1` | Bearer Token |
+| `POST` | `/api/v1/pricing/backfill` | Atomically backfill up to 50,000 unpriced usage events (`cost_basis='list_price'`) | Versioned `/api/v1` | Admin Only |
 | `GET` | `/api/v1/audit-logs` | Retrieve audit log entries (paginated) | Versioned `/api/v1` | Admin Only |
 | `GET` | `/docs` | Interactive Swagger API documentation (disabled in prod) | Unversioned root | Public |
 | `GET` | `/openapi.json`| OpenAPI 3.1 specification schema (disabled in prod) | Unversioned root | Public |
@@ -193,4 +197,25 @@ curl.exe -X POST http://127.0.0.1:8000/api/v1/ingest/events \
 # Query usage event feed (Any workspace user)
 curl.exe -X GET "http://127.0.0.1:8000/api/v1/usage/events?limit=20&provider=openai" \
   -H "Authorization: Bearer <USER_ACCESS_TOKEN>"
+
+# Create a model pricing rule (Admin only)
+curl.exe -X POST http://127.0.0.1:8000/api/v1/pricing/models \
+  -H "Authorization: Bearer <ADMIN_ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"provider": "openai", "model": "gpt-4o", "input_per_1m_usd": "2.50", "output_per_1m_usd": "10.00", "source_url": "https://openai.com/pricing", "effective_from": "2026-12-01"}'
+
+# List unpriced models and trigger cost backfill (Admin only for backfill)
+curl.exe -X GET "http://127.0.0.1:8000/api/v1/pricing/unpriced?days=90" \
+  -H "Authorization: Bearer <USER_ACCESS_TOKEN>"
+curl.exe -X POST http://127.0.0.1:8000/api/v1/pricing/backfill \
+  -H "Authorization: Bearer <ADMIN_ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" -d '{}'
+```
+
+### Demo Data Seed CLI (Dev Only)
+See [`docs/PRICING.md`](../docs/PRICING.md) for all safety guards (`APP_ENV=dev`, `--confirm`, `KESTREL_DEMO_PASSWORD` >= 12 chars, `demo-` prefixes):
+```bash
+cd backend
+uv run python -m app.cli.seed_demo --days 30 --events-per-day 100
+uv run python -m app.cli.seed_demo --days 30 --events-per-day 100 --seed 42 --email demo@example.com --confirm
 ```

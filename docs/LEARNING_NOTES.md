@@ -5,6 +5,20 @@ Each entry follows: Concept | Definition | Why it matters | How we used it | Arc
 
 ---
 
+## Learning Notes — Milestone 11a: Exact Pricing Arithmetic, Snapshots, SQL Backfill & Seed Guards
+
+- **Concepts Covered**: `Decimal` vs binary `float` monetary math, `NUMERIC(18, 8)` half-up parity between Python and PostgreSQL, immutable telemetry cost snapshots, atomic `LATERAL` SQL backfill with batch caps, `psycopg3` multi-row `.returning()` counts vs `rowcount == -1`, and fail-closed dev seed CLIs.
+- **Architecture & Decisions**:
+  - *No Floats in Money (ADR-042)*: Binary floats distort fractional USD rates (`0.1 + 0.2`). Computing in `decimal.Decimal` (`ROUND_HALF_UP` to `1e-8`) paired with PostgreSQL `ROUND(numeric, 8)` guarantees zero Python-vs-SQL drift across 200+ random rates, serialized in JSON solely as plain 8-decimal strings.
+  - *Immutable Snapshots*: Copying matching `model_prices` rates onto `usage_events` at ingest (`cost_basis='list_price'`) protects historical spend reports when future rates change; `POST /pricing/backfill` only touches `cost_basis='none'` rows matched against `(occurred_at AT TIME ZONE 'UTC')::date` (`50,000` cap + `more_available`).
+  - *Driver Rowcount Gotcha & Seed Safety (ADR-043)*: SQLAlchemy multi-row `INSERT ... ON CONFLICT DO NOTHING` yields `rowcount == -1` on `psycopg3`; `.returning(id)` gives exact inserted counts. `seed_demo` refuses non-`dev` envs, requires `--confirm` + 12+ char `KESTREL_DEMO_PASSWORD`, and limits `--reset` strictly to `demo-` slugs.
+- **Interview Questions**:
+  1. *Q: Why compare `effective_from` to `occurred_at`'s UTC calendar date instead of local server time?* A: Server timezone varies by host; normalizing both ingest and SQL backfill (`AT TIME ZONE 'UTC'`) guarantees identical rule selection across regions.
+  2. *Q: Why cap backfill at 50,000 matched rows per call?* A: Bounds lock duration and transaction memory while reporting `more_available` so admins can safely page large backlogs.
+- **Revision Summary**: M11a delivers exact, auditable pricing & backfill plus a guard-railed deterministic demo generator.
+
+---
+
 ## Learning Notes — Milestone 10b: Browser Auth, Single-Flight Refresh & Open-Redirect Defense
 
 - **Concepts Covered**: Token storage trade-offs (memory vs `localStorage` vs `HttpOnly` cookies; XSS vs CSRF), single-flight refresh & reuse detection under concurrency / `React.StrictMode` / multiple tabs, Web Locks API (`navigator.locks`), open-redirect defense (`safeNextPath`), identity-boundary query cache clearing (`queryClient.clear()`), and accessible form validation + error focus management.

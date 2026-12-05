@@ -106,9 +106,9 @@ Active route links set `aria-current="page"`.
 | Register | Provision new admin user & workspace | `/api/v1/auth/register` | `AuthLayout`, `Card`, field validation | M10b |
 | Dashboard | Executive summary of usage, cost & health | Usage and cost summaries | `StatCard`, `ChartCard`, `DeltaBadge`, `RangeTabs` | M12 |
 | Usage | Searchable feed & token volume breakdown | `/api/v1/usage/events` & analytics | `RangeTabs`, `ChartCard`, `SimpleTable`, filters | M12 |
-| Costs | Workspace spend by model, app & provider | Pricing & analytics endpoints | `StatCard`, `ChartCard`, `ProgressBarList` | M12 |
+| Costs | Workspace spend by model, app & provider | `/api/v1/pricing/{models,unpriced,backfill}` (M11a) & analytics (M11b) | `StatCard`, `ChartCard`, `ProgressBarList` | M12 |
 | Performance | Latency, p95 duration & error trends | Analytics endpoints | `StatCard`, `ChartCard`, `StatusDot` | M12 |
-| Providers | Configure model pricing & provider defaults | Provider/pricing endpoints | `SimpleTable`, `Card`, `Button` | M13 |
+| Providers | Configure model pricing & provider defaults | `/api/v1/pricing/*` (M11a) & provider endpoints | `SimpleTable`, `Card`, `Button` | M13 |
 | Alerts | Alert rules, thresholds & incident log | Alert endpoints | `SimpleTable`, `Badge`, `StatusDot` | M14 |
 | API Keys | Create, list & revoke workspace ingest keys | `/api/v1/api-keys` | `SimpleTable`, `Button`, reveal-once modal | M15 |
 | Users | Manage members, roles & password resets | `/api/v1/users` | `SimpleTable`, `Badge`, `Button` | M15 |

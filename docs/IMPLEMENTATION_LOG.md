@@ -1,5 +1,23 @@
 # Implementation Log — Kestrel AI Control Center
 
+## 2026-12-05 — Milestone 11a: Model Pricing, Cost Snapshots, Backfill & Demo Seed CLI
+
+### Objectives
+- Step 0 & Part 0 — M10b Follow-Ups:
+  - Restored 4 stale IDE buffers (`frontend/package.json`, `frontend/src/index.css`, `frontend/tsconfig.app.json`, `frontend/tsconfig.json`) at the author's request while preserving existing dev DB rows.
+  - Removed `<div role="region">` wrapper in `dropdown-menu.tsx` (disabling axe `region` rule strictly for the detached portal open-menu test), switched `DesignSystemPage` swatch resolution to `useSyncExternalStore` + `MutationObserver` with swatch reactivity test (`36` Vitest tests passing), audited `dist` localStorage keys & copyright headers cleanly.
+- Model Pricing, Cost Calculation & Backfill (`backend/app/modules/pricing/`, Migration `0005`):
+  - Added `ModelPrice` (`model_prices`, Migration `0005`) with `UNIQUE (workspace_id, provider, model, effective_from)`, non-negative CHECK constraints, `source_url <= 2048` length constraint, `RESTRICT` workspace FK, and `SET NULL` user FK.
+  - Implemented pure `Decimal` cost math (`compute_cost_usd`, `select_price`, `format_usd`), `GET/POST /api/v1/pricing/models`, `GET /api/v1/pricing/unpriced` (90-day default), and atomic SQL `POST /api/v1/pricing/backfill` capped at 50,000 rows (`more_available`).
+  - Formatted all USD money outputs (`PriceRead`, `UsageEventRead`) as plain 8-decimal strings without exponent.
+  - Wired `ingest_event()` to snapshot effective rates at ingest UTC calendar date (`cost_basis='list_price'` vs `'none'`).
+- Demo Seed CLI & Verification (`backend/app/cli/seed_demo.py`, `backend/tests/`):
+  - Built deterministic `seed_demo` CLI with `APP_ENV=dev`, `--confirm`, `KESTREL_DEMO_PASSWORD >= 12`, `demo-` prefix, 5,000-row chunked `ON CONFLICT DO NOTHING`, and workspace-scoped `--reset` guards.
+  - Added `test_pricing_cost.py` (including 200-sample Python-vs-SQL parity), `test_pricing_api.py`, `test_ingest_pricing_backfill.py` (including 50,003-row batch cap test), `test_seed_demo.py`, and migration `0005` tests (`222` passing tests total).
+  - Executed Live Smoke 1 & Live Smoke 2 cleanly against detached Uvicorn + dev PostgreSQL, verified zero secrets in logs, restored exact dev DB baseline, authored `docs/PRICING.md`, `ADR-042`, `ADR-043`, and updated documentation.
+
+---
+
 ## 2026-12-04 — Milestone 10b: Frontend Authentication, Session Refresh & Auth Views
 
 ### Objectives

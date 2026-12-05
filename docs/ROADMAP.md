@@ -28,7 +28,8 @@ Kestrel AI Control Center is built according to a layered, defense-in-depth arch
 | **M9b** | Instrument Author's RAG App | Integrate `kestrel-client` into the author's RAG app. | **ON HOLD** (waiting for RAG app folder path, LLM client library, and provider availability: Groq, Gemini, or Ollama) |
 | **M10a** | Frontend Foundations & Design System | Vite + React + TypeScript SPA (`frontend/`), extracted WCAG AA light/dark tokens, layout shell, base & chart components, dev-only `/design-system`, tests, and CI job. | **Complete** |
 | **M10b** | Frontend Auth & Session Flow | Memory-only JWT access tokens, HttpOnly refresh cookie (`X-Kestrel-Client: web`), single-flight + Web Locks, `AuthProvider`, route guards, `safeNextPath`, `/login`, `/register`, and `UserMenu`. | **Complete** |
-| **M11** | Pricing, Analytics & Demo Seed | `model_prices` & `usage_hourly` pricing and analytics API, plus a clearly labelled demo-data seed script. | **Next** |
+| **M11a** | Model Pricing, Snapshots, Backfill & Demo Seed | `model_prices` (migration `0005`), exact `Decimal` cost calculation & plain-string JSON, `/api/v1/pricing/{models,unpriced,backfill}`, ingest cost snapshotting, and dev-only deterministic `app.cli.seed_demo`. | **Complete** |
+| **M11b** | Analytics Summary & Time-Series API | `usage_hourly` / read analytics endpoints for dashboard, cost, usage, and performance views. | **Next** |
 | **M12** | Usage Analytics & Rollups | `usage_hourly` pre-aggregated summaries, time-series rollups, spend velocity, and percentile latency queries. | Pending |
 | **M13** | Alert Rules & Incident Engine | Threshold condition evaluation for spend, error rate, and latency spikes; deduplicated incident lifecycle. | Pending |
 | **M14** | Alert Webhooks & Dispatcher | Outbound webhook delivery system (Slack, Discord, generic webhooks) with retry policies and signature headers. | Pending |

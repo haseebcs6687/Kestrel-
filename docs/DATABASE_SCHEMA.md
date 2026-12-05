@@ -148,12 +148,12 @@ Effective token rates per 1M tokens.
 - `model`: `VARCHAR(128) NOT NULL`
 - `input_per_1m_usd`: `NUMERIC(18, 8) NOT NULL CHECK (input_per_1m_usd >= 0)`
 - `output_per_1m_usd`: `NUMERIC(18, 8) NOT NULL CHECK (output_per_1m_usd >= 0)`
-- `source_url`: `TEXT NOT NULL`
+- `source_url`: `TEXT NOT NULL CHECK (char_length(source_url) <= 2048)`
 - `effective_from`: `DATE NOT NULL`
 - `created_by_user_id`: `UUID NULL REFERENCES users(id) ON DELETE SET NULL`
 - `created_at`: `TIMESTAMPTZ NOT NULL DEFAULT now()`
 - **Constraints**: `UNIQUE (workspace_id, provider, model, effective_from)`
-- **Status**: Planned
+- **Status**: Implemented (`0005`)
 
 ### 7. `usage_events`
 High-volume append-only LLM invocation telemetry events.
@@ -183,9 +183,9 @@ High-volume append-only LLM invocation telemetry events.
   - `(workspace_id, model, occurred_at DESC)`
   - `(workspace_id, app_name, occurred_at DESC)`
   - Partial Unique: `UNIQUE (workspace_id, idempotency_key) WHERE idempotency_key IS NOT NULL`
-- **Accepted Deviation & Notes (Milestone 8)**:
-  - `provider_connection_id` is omitted in Migration `0004` because `provider_connections` does not exist yet; it will be added via forward migration in Milestone 13.
-  - `input_price_per_1m_usd`, `output_price_per_1m_usd`, and `estimated_cost_usd` remain `NULL` (`cost_basis = 'none'`) during ingestion until model pricing rate cards exist; Milestone 11 will backfill historical events using the effective price at `occurred_at`.
+- **Accepted Deviation & Notes (Milestone 8 / 11a)**:
+  - `provider_connection_id` is omitted in Migration `0004` because `provider_connections` does not exist yet; it will be added via forward migration when provider connections are introduced.
+  - Effective in Milestone 11a (Migration `0005`), ingest resolves matching `model_prices` rules on `occurred_at`'s UTC calendar date and snapshots rates (`cost_basis = 'list_price'`); unpriced events store `NULL` with `cost_basis = 'none'` and can be backfilled later via `POST /api/v1/pricing/backfill`.
 - **Status**: Implemented (`0004`)
 
 ### 8. `usage_hourly`

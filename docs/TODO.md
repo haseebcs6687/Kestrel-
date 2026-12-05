@@ -14,6 +14,7 @@
 - [x] **Milestone 9a**: Standalone Python client SDK (`sdk/python/` `kestrel-client`), non-echoing 422 handler, backend contract test, local gitleaks quality gate, and SDK CI job (reconciled M10a).
 - [x] **Milestone 10a**: Frontend foundation & design system (`frontend/` Vite + React + TypeScript strict + Tailwind v4 + shadcn/ui + self-hosted IBM Plex Sans + WCAG AA light/dark tokens + shell + ECharts + dev `/design-system` + tests + CI job + `docs/UI_SPEC.md`).
 - [x] **Milestone 10b**: Frontend authentication & session flow (memory-only access token, HttpOnly refresh cookie + single-flight + Web Locks, `AuthProvider`, route guards + `safeNextPath`, `/login` & `/register`, `UserMenu`, 35 passing Vitest tests, ADR-040/041).
+- [x] **Milestone 11a**: Model pricing rules (`model_prices`, migration `0005`), exact `Decimal` cost computation, ingest snapshots, unpriced 90d listing, SQL backfill (50k batch cap), and dev-only deterministic demo seed CLI (`app.cli.seed_demo`, ADR-042/043).
 
 ## Remaining Planning Tasks
 - [x] **Database Schema & ERD**: Detailed entity-relationship model covering all 12 tables, constraints, indexes, and Mermaid ERD in `docs/DATABASE_SCHEMA.md`.
