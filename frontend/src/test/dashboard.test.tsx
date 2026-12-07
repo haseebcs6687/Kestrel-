@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 import { AuthProvider, _resetAuthBootstrapForTests } from "@/app/auth";
 import { ThemeProvider } from "@/app/theme";
-import type { ChartThemeColors } from "@/components/charts/useChartTheme";
+import { DEFAULT_CHART_COLORS, type ChartThemeColors } from "@/components/charts/useChartTheme";
 import {
   buildLatencyChartAriaLabel,
   buildLatencyChartOption,
@@ -805,5 +805,21 @@ describe("DashboardPage, chart safety, code splitting, and accessibility", () =>
       const html = fs.readFileSync(distHtmlPath, "utf8");
       expect(html).not.toMatch(/echarts|useChartTheme|TimeseriesChart|Sparkline/i);
     }
+  });
+
+  it("builds chart options without explicit colors matching CSS fallback tokens", () => {
+    const reqDefault = buildRequestsChartOption(SAMPLE_TIMESERIES.points, "hour");
+    const reqExplicit = buildRequestsChartOption(
+      SAMPLE_TIMESERIES.points,
+      "hour",
+      DEFAULT_CHART_COLORS,
+    );
+    expect(reqDefault.color).toEqual(reqExplicit.color);
+    expect(reqDefault.series).toEqual(reqExplicit.series);
+
+    const latDefault = buildLatencyChartOption(SAMPLE_TIMESERIES.points, "day");
+    const latExplicit = buildLatencyChartOption(SAMPLE_TIMESERIES.points, "day", CHART_COLORS);
+    expect(latDefault.color).toEqual(latExplicit.color);
+    expect(latDefault.series).toEqual(latExplicit.series);
   });
 });

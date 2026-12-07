@@ -1,4 +1,4 @@
-import type { ChartThemeColors } from "@/components/charts/useChartTheme";
+import { DEFAULT_CHART_COLORS, type ChartThemeColors } from "@/components/charts/useChartTheme";
 import {
   formatCompactNumber,
   formatInteger,
@@ -82,7 +82,7 @@ export function buildLatencyChartAriaLabel(
 export function buildRequestsChartOption(
   points: TimeseriesPoint[],
   interval: TimeseriesInterval,
-  colors: ChartThemeColors,
+  colors: ChartThemeColors = DEFAULT_CHART_COLORS,
 ) {
   const categories = points.map((p) => formatUtcBucketLabel(p.bucket_start, interval));
 
@@ -185,7 +185,7 @@ export function buildRequestsChartOption(
 export function buildLatencyChartOption(
   points: TimeseriesPoint[],
   interval: TimeseriesInterval,
-  colors: ChartThemeColors,
+  colors: ChartThemeColors = DEFAULT_CHART_COLORS,
 ) {
   const categories = points.map((p) => formatUtcBucketLabel(p.bucket_start, interval));
   const p50Color = colors.secondary;
