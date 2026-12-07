@@ -18,6 +18,7 @@ export interface NavItem {
   to: string;
   icon: LucideIcon;
   enabled: boolean;
+  adminOnly?: boolean;
 }
 
 export interface NavGroup {
@@ -84,7 +85,8 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "API Keys",
         to: "/api-keys",
         icon: KeyRound,
-        enabled: false,
+        enabled: true,
+        adminOnly: true,
       },
       {
         id: "users",
@@ -117,11 +119,14 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-export function getEnabledNavGroups(groups: NavGroup[] = NAV_GROUPS): NavGroup[] {
+export function getEnabledNavGroups(
+  groups: NavGroup[] = NAV_GROUPS,
+  options: { isAdmin?: boolean } = {},
+): NavGroup[] {
   return groups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => item.enabled),
+      items: group.items.filter((item) => item.enabled && (!item.adminOnly || options.isAdmin)),
     }))
     .filter((group) => group.items.length > 0);
 }

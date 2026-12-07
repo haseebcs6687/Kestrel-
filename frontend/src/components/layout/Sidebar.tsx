@@ -1,5 +1,6 @@
 import { Compass, X } from "lucide-react";
 import { NavLink } from "react-router";
+import { useOptionalAuth } from "@/app/auth";
 import { getEnabledNavGroups, type NavGroup } from "@/app/nav";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -17,7 +18,9 @@ export function Sidebar({
   onCloseMobile,
   groups,
 }: SidebarProps) {
-  const enabledGroups = getEnabledNavGroups(groups);
+  const auth = useOptionalAuth();
+  const isAdmin = auth?.user?.role === "admin";
+  const enabledGroups = getEnabledNavGroups(groups, { isAdmin });
 
   return (
     <div

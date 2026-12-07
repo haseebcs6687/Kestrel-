@@ -4,6 +4,7 @@ import { PublicOnly, RequireAuth } from "@/components/auth/RouteGuards";
 import { Skeleton } from "@/components/common/Skeleton";
 import { AppShell } from "@/components/layout/AppShell";
 import { DashboardPage } from "@/pages/DashboardPage";
+import { ApiKeysPage } from "@/pages/ApiKeysPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { RegisterPage } from "@/pages/RegisterPage";
@@ -23,7 +24,10 @@ export function buildRoutes(includeDesignSystem: boolean): RouteObject[] {
       children: [
         {
           element: <AppShell />,
-          children: [{ path: "/dashboard", element: <DashboardPage /> }],
+          children: [
+            { path: "/dashboard", element: <DashboardPage /> },
+            { path: "/api-keys", element: <ApiKeysPage /> },
+          ],
         },
       ],
     },

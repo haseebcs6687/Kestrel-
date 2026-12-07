@@ -146,7 +146,7 @@ export function DashboardPage() {
               icon={Activity}
               headingAs="h2"
               title="No telemetry yet"
-              description="Create an API key and send events following docs/INGEST_API.md in the repository. The API Keys page arrives in a later milestone."
+              description="Create an API key and send events following docs/INGEST_API.md in the repository. Manage keys on the API Keys page."
             />
           </CardContent>
         </Card>
