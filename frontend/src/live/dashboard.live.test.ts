@@ -8,6 +8,8 @@ import {
   getTimeseries,
   getUsageEvents,
 } from "@/lib/api/analytics";
+import { createApiKey, listApiKeys, revokeApiKey } from "@/lib/api/apiKeys";
+import { backfillPrices, createPrice, listPrices, listUnpriced } from "@/lib/api/pricing";
 
 function requireLiveEnv(
   name: "KESTREL_LIVE_BASE_URL" | "KESTREL_LIVE_EMAIL" | "KESTREL_LIVE_PASSWORD",
@@ -103,10 +105,53 @@ describe("Live dashboard API contract check", () => {
     for (const ev of errorEvents) {
       expect(ev.status).toBe("error");
     }
+    const nowMs = Date.now();
     for (const ev of [...allEvents, ...errorEvents]) {
+      expect(Date.parse(ev.occurred_at)).toBeLessThanOrEqual(nowMs);
       if (ev.estimated_cost_usd !== null) {
         expect(MONEY_8_DECIMALS_REGEX.test(ev.estimated_cost_usd)).toBe(true);
       }
     }
+
+    // API Keys lifecycle: create -> list -> revoke (leaving zero stray active keys)
+    const createdKey = await createApiKey({ name: `live-check-${nowMs}` });
+    expect(createdKey.key.startsWith("kst_")).toBe(true);
+    expect(createdKey.key_prefix.length).toBeGreaterThanOrEqual(8);
+
+    const listedKeys = await listApiKeys();
+    const matchCreated = listedKeys.find((k) => k.id === createdKey.id);
+    expect(matchCreated).toBeDefined();
+    expect(matchCreated?.revoked_at).toBeNull();
+
+    await revokeApiKey(createdKey.id);
+    const listedAfterRevoke = await listApiKeys();
+    expect(listedAfterRevoke.find((k) => k.id === createdKey.id)?.revoked_at).not.toBeNull();
+
+    // Pricing + Backfill flow against kestrel_ui
+    const initialPrices = await listPrices({ limit: 100 });
+    expect(initialPrices.length).toBeGreaterThanOrEqual(3);
+    const initialUnpriced = await listUnpriced(90);
+    expect(Array.isArray(initialUnpriced)).toBe(true);
+
+    const todayUtc = new Date().toISOString().slice(0, 10);
+    const createdPrice = await createPrice({
+      provider: "demo-live",
+      model: "demo-live-model",
+      input_per_1m_usd: "1.25000000",
+      output_per_1m_usd: "5.00000000",
+      source_url: "https://example.com/live-check",
+      effective_from: todayUtc,
+    });
+    expect(createdPrice.provider).toBe("demo-live");
+    expect(createdPrice.model).toBe("demo-live-model");
+    expect(createdPrice.source_url).toBe("https://example.com/live-check");
+
+    const backfillRes = await backfillPrices({
+      provider: "demo-live",
+      model: "demo-live-model",
+    });
+    expect(backfillRes.updated).toBeGreaterThanOrEqual(0);
+    expect(backfillRes.skipped).toBeGreaterThanOrEqual(0);
+    expect(typeof backfillRes.more_available).toBe("boolean");
   });
 });

@@ -1,14 +1,25 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AuthProvider, _resetAuthBootstrapForTests } from "@/app/auth";
 import { ThemeProvider } from "@/app/theme";
 import { AppShell } from "@/components/layout/AppShell";
+import { _resetSessionStateForTests } from "@/lib/api/session";
+import { clearAccessToken } from "@/lib/api/tokenStore";
 import { SIDEBAR_STORAGE_KEY } from "@/lib/storage";
 
 describe("AppShell and Sidebar navigation", () => {
   beforeEach(() => {
     window.localStorage.clear();
+    _resetAuthBootstrapForTests();
+    _resetSessionStateForTests();
+    clearAccessToken();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it("renders only enabled navigation items and sets aria-current on active route", () => {
@@ -74,5 +85,66 @@ describe("AppShell and Sidebar navigation", () => {
 
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "Navigation menu" })).not.toBeInTheDocument();
+  });
+
+  it("shows API Keys + Pricing under CONFIGURE for admin, and hides API Keys for viewer", async () => {
+    for (const role of ["admin", "viewer"] as const) {
+      _resetAuthBootstrapForTests();
+      _resetSessionStateForTests();
+      clearAccessToken();
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: RequestInfo | URL) => {
+          const url = String(input);
+          if (url.endsWith("/api/v1/auth/refresh")) {
+            return new Response(
+              JSON.stringify({ access_token: "tok", token_type: "bearer", expires_in: 900 }),
+              { status: 200, headers: { "Content-Type": "application/json" } },
+            );
+          }
+          if (url.endsWith("/api/v1/auth/me")) {
+            return new Response(
+              JSON.stringify({
+                id: "u-1",
+                email: `${role}@example.com`,
+                role,
+                is_active: true,
+                workspace_id: "ws-1",
+                created_at: "2026-12-01T00:00:00Z",
+                last_login_at: null,
+                workspace: { id: "ws-1", name: "Acme", slug: "acme" },
+              }),
+              { status: 200, headers: { "Content-Type": "application/json" } },
+            );
+          }
+          throw new Error(`Unexpected ${url}`);
+        }),
+      );
+
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const view = render(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter initialEntries={["/pricing"]}>
+            <ThemeProvider>
+              <AuthProvider>
+                <AppShell>
+                  <div>Pricing</div>
+                </AppShell>
+              </AuthProvider>
+            </ThemeProvider>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+
+      const nav = screen.getByRole("navigation", { name: "Main navigation" });
+      expect(await within(nav).findByRole("link", { name: "Pricing" })).toBeInTheDocument();
+      expect(within(nav).getByText("CONFIGURE")).toBeInTheDocument();
+      if (role === "admin") {
+        expect(within(nav).getByRole("link", { name: "API Keys" })).toBeInTheDocument();
+      } else {
+        expect(within(nav).queryByRole("link", { name: "API Keys" })).not.toBeInTheDocument();
+      }
+      view.unmount();
+    }
   });
 });
