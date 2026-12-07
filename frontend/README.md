@@ -14,7 +14,9 @@ React + TypeScript + Vite single-page dashboard for **Kestrel AI Control Center*
 - **Range & workspace helpers (`src/lib/analytics/range.ts`)**: `parseRange()` defaults invalid `?range=` params to `"24h"`; `rangeToParams(range, now)` floors `to` to the current UTC minute, computes `[from, to)` ending in `"Z"`, and chooses `"hour"` (`24h`/`7d`) or `"day"` (`30d`); `isDemoWorkspace(slug)` identifies `demo-*` workspaces.
 - **Runtime validators & hooks (`src/lib/api/analytics/`)**: Hand-written response guards validate every summary, timeseries, breakdown, and usage-events payload (`^\d+\.\d{8}$` money strings, non-negative integer counts, finite/nullable latency, valid literals) and throw `ApiError` (`kind: "contract"`, `"Unexpected response from the server."`) without echoing response text. TanStack Query keys key strictly by range/parameters (never timestamps), compute `from`/`to` at fetch time (`staleTime: 30_000`, `refetchInterval: 60_000`, `refetchIntervalInBackground: false`, `refetchOnWindowFocus: true`), avoid `keepPreviousData`, and retry once only on network/5xx errors.
 
-## Running Locally
+- **Setup Pages (`src/pages/ApiKeysPage.tsx`, `src/pages/PricingPage.tsx`)**:
+  - **`/api-keys`**: Admin-only (`CONFIGURE` nav hides it from viewers; direct viewer access renders `"Admin access required"` with zero requests). Create dialog, one-time secret reveal modal kept only in component state (`gcTime: 0` + `mutation.reset()` on close), and `AlertDialog` revocation.
+  - **`/pricing`**: Accessible to all signed-in users (`Model prices` `limit=100` + `Unpriced models` 90d). Admins can create immutable rules (using `BigInt`/string decimal validation without float math, prefilling from unpriced rows) and trigger `Backfill costs`. See [`../docs/REAL_DATA_GUIDE.md`](../docs/REAL_DATA_GUIDE.md) for onboarding.
 
 ### 1. (Optional) Seed Demo Data on the Dev Database
 
@@ -60,13 +62,13 @@ npm ci                 # Install exact locked dependencies (Node 24 in .nvmrc)
 npm run lint           # ESLint (TypeScript, React Hooks, jsx-a11y)
 npm run format:check   # Prettier check
 npm run typecheck      # Strict TypeScript check (tsc -b --noEmit)
-npm test -- --run      # Vitest unit, validator, dashboard, contrast, hex-scan & axe tests
+npm test -- --run      # Vitest unit, validator, dashboard, setup-pages, contrast & axe tests
 npm run build          # Production build to dist/
 ```
 
 ### Live Contract Check (Excluded from CI & `npm test`)
 
-Requires a running backend + Vite proxy seeded with demo data, and explicit environment variables (never skips on missing vars):
+Requires a running backend + Vite proxy seeded with demo data, and explicit environment variables (never skips on missing vars); verifies analytics contracts plus `/api-keys` create/list/revoke, `/pricing` create/unpriced/backfill, and no future events:
 
 ```powershell
 cd frontend

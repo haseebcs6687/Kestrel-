@@ -476,3 +476,17 @@
 - **Consequences**:
   - Zero XSS risk from hostile telemetry metadata inside charts or tables.
   - Public auth routes load faster without chart payloads while assistive technologies receive full tabular metrics.
+
+---
+
+## ADR-048: Frontend Setup Pages (`/api-keys` and `/pricing`): Admin Gating Without Network Probes, Component-State-Only Key Reveal, String/BigInt Money Validation, and Verified Source Links
+
+- **Status**: Accepted (2026-12-07)
+- **Context**: Exposing workspace API key management and pricing rules in the SPA introduces risks around non-admin probe requests, accidental persistence of newly minted `kst_...` plaintext secrets in browser storage or TanStack Query mutation caches, binary floating-point rounding in money inputs, and unsafe `source_url` links.
+- **Decision**:
+  1. Hide `/api-keys` from non-admin sidebar items and short-circuit viewer visits to `/api-keys` with an `"Admin access required"` state that sends zero `/api/v1/api-keys` HTTP requests; enforce `cache: "no-store"` on `/api/v1/api-keys` calls.
+  2. Hold plaintext created keys solely in ephemeral React component state while the reveal-once dialog is open, configure `useCreateApiKey` with `gcTime: 0`, and call `mutation.reset()` on dialog close so no secret remains in the DOM, storage, URL, console, or React Query cache.
+  3. Validate USD/1M rate form inputs (`0`–`100000`, up to 8 decimals) exclusively with string and `BigInt` integer arithmetic (`setupForms.ts`), enforce `http:`/`https:` URLs without userinfo (`<= 2048` chars), and render external links only when `source_url` passes the same validator.
+- **Consequences**:
+  - Viewers can inspect workspace rates and unpriced models on `/pricing` without seeing admin controls or leaking admin probes on `/api-keys`.
+  - Secret leakage and client-side currency precision loss are prevented consistently across form validation and table rendering.

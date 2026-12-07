@@ -1,5 +1,20 @@
 # Implementation Log — Kestrel AI Control Center
 
+## 2026-12-07 — Milestone 12b: Setup Pages (`/api-keys` & `/pricing`), Dashboard Polish & Seed Fixes
+
+### Objectives
+- Part 0 & Part 1 — M12a Follow-Ups & Demo Seed Fixes (`backend/`, `docs/`):
+  - Updated `DEMO_MODEL_CATALOG` `source_url` to `https://example.com/kestrel-demo-prices` (`PRICING.md`, verified via `git grep`), updated `ADR-025` (routine refreshes & failed logins excluded from `audit_logs`; no email in `auth.login` details) and `docs/SECURITY.md` (load + reactive 401 single-flight refresh, not 80–90% timer).
+  - Reconciled `cost_anomalies` Tier 1 `1,351.8 ms` EXPLAIN vs HTTP p95 in `docs/PERFORMANCE.md` on temporary `kestrel_perf` (`118,521` events): PostgreSQL LLVM JIT compilation adds ~423–615 ms due to inflated `35M` `generate_series` cross-join cost (`SET LOCAL jit = off` drops execution to `82.93 ms`), added `--endpoint` filter to `measure_analytics.py` + unit test, then dropped `kestrel_perf`.
+  - Fixed `seed_demo.py` (`now` parameter, never emitting `occurred_at > now`, proportional current partial UTC day, ~2% baseline error rate + one 3h ~25% `google` spike 3d before `now`), verified with failing-then-passing tests (`239` backend tests) and `kestrel_ui` seeded verification (`future_events = 0`).
+- Part 2 through Part 5 — Dashboard Polish & Setup Pages (`frontend/src/`):
+  - Filled chart fallback option unit test coverage; updated `formatCompactNumber` (full integer `< 1,000,000`, `1.2M` `>= 1,000,000`), sparklines (`!point.partial`), equal-height 4-KPI cards with inline `· Partial`, top-right chart legends + end-of-axis `"UTC"` + hourly `>48h` dates, 5-col `Top models` stacked provider + `whitespace-nowrap`, and `"New"` deltas when `previous.requests === 0`.
+  - Installed shadcn `dialog` & `alert-dialog` (no extra deps), mirrored API keys & pricing contracts with `contract.ts` validators, `URLSearchParams` API functions, `formatPricePer1M`, and pure `BigInt`/string form validators (`setupForms.ts`); built admin-only `/api-keys` (reveal-once component state, `gcTime: 0`, `reset()`, clipboard + fallback, AlertDialog revoke) and `/pricing` (read-only viewer vs admin create/prefill/backfill + safe `http/https` links).
+- Part 6 through Part 8 — Tests, Live Check & Documentation (`frontend/`, `docs/`):
+  - Added Vitest coverage (`layout`, `setup-validators-and-api`, `api-keys-page`, `pricing-page`: `63` passing Vitest tests, zero console errors/warnings, axe checks), ran extended `npm run test:live` (API key create/list/revoke, `demo-live` price, backfill, no future events) against `kestrel_ui` via Vite `:5173` proxy, dropped `kestrel_ui`, authored `docs/REAL_DATA_GUIDE.md` & `ADR-048`.
+
+---
+
 ## 2026-12-05 — Milestone 12a: Dashboard Page & Part 0 Follow-Ups
 
 ### Objectives

@@ -17,6 +17,7 @@
 - [x] **Milestone 11a**: Model pricing rules (`model_prices`, migration `0005`), exact `Decimal` cost computation, ingest snapshots, unpriced 90d listing, SQL backfill (50k batch cap), and dev-only deterministic demo seed CLI (`app.cli.seed_demo`, ADR-042/043).
 - [x] **Milestone 11b**: Workspace analytics API (`/api/v1/analytics/{summary,timeseries,breakdown,latency-distribution,cost-anomalies}`), `statement_timeout`, 9 analytics PostgreSQL tests (`test_analytics.py`), `docs/ANALYTICS.md`, `docs/PERFORMANCE.md`, `docs/AUDIT_ACTIONS.md`, and ADR-044/045.
 - [x] **Milestone 12a**: Dashboard page (`/dashboard`), runtime API validators, `en-US` formatters, `neutral` delta polarity, lazy ECharts splitting, XSS/accessibility tests (52 Vitest tests + `npm run test:live` contract check), M11b seed/audit follow-ups, and ADR-046/047.
+- [x] **Milestone 12b**: Setup pages (`/api-keys` admin-only reveal-once lifecycle, `/pricing` list/create/prefill/backfill with `BigInt` rate checks), Dashboard polish (numbers, non-partial sparklines, top-right legends, 5-col models, `New` deltas), `seed_demo` partial-day & 2% error + 3h google spike fixes, M12a doc/perf reconciliations, `docs/REAL_DATA_GUIDE.md`, ADR-048, and 63 Vitest + 239 pytest tests.
 
 ## Remaining Planning Tasks
 - [x] **Database Schema & ERD**: Detailed entity-relationship model covering all 12 tables, constraints, indexes, and Mermaid ERD in `docs/DATABASE_SCHEMA.md`.

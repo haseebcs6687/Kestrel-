@@ -46,6 +46,7 @@ uv run python -m app.cli.seed_demo --days 30 --events-per-day 100 --seed 42 --em
 uv run python -m app.cli.seed_demo --reset --confirm
 ```
 - **Guards (ADR-043)**: Refuses non-`dev` environments (`APP_ENV != "dev"`), refuses workspace slugs not prefixed with `demo-`, requires `--confirm` to write, requires `KESTREL_DEMO_PASSWORD` >= 12 chars, restricts workspace/app/model names to `demo-` prefixes, and `--reset` deletes only the targeted `demo-` workspace. Only `app.cli.measure_analytics` retains a `*_perf` database-name guard.
+- **Frontend Pricing UI (`/pricing`)**: Signed-in users view up to 100 workspace pricing rules (`"Showing the first 100 prices."` hint when truncated) and 90-day unpriced models; admins add immutable rates using pure string/`BigInt` decimal validation (`0`–`100000`, up to 8 decimals, no floats), verified `http`/`https` source URLs, UTC dates (`2000-01-01` .. UTC today + 366 days), prefill from unpriced models, and trigger `"Backfill costs"`.
 - **Synthetic Demo Price Sources & Partial-Day Seeding**: Seeded demo pricing rules use the synthetic placeholder `source_url` `https://example.com/kestrel-demo-prices` (never vendor pricing pages). Event generation caps timestamps at current UTC `now` (scaling the partial current UTC day proportionally) with a ~2% baseline error rate plus a single synthetic 3-hour `google` error spike 3 days prior to `now`.
 
 ## Differences from the original specification

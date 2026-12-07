@@ -5,6 +5,20 @@ Each entry follows: Concept | Definition | Why it matters | How we used it | Arc
 
 ---
 
+## Learning Notes — Milestone 12b: Setup Security, BigInt Money Validation & PostgreSQL JIT
+
+- **Ephemeral Secret Reveal (`gcTime: 0` + `reset()`)**: Holding newly created `kst_...` secrets strictly in React component state (never storage/URL/logs) and clearing TanStack Query's mutation cache immediately on close (`gcTime: 0`, `mutation.reset()`) closes post-reveal memory leaks.
+- **Role Gating Without Probes**: Hiding admin-only routes in sidebar nav and short-circuiting `/api-keys` before `useQuery` (`enabled: isAdmin`) avoids unauthorized 403 churn from non-admin browsers.
+- **BigInt Form Money Validation & URL Safety**: Validating `0..100000` USD/1M rates (`<= 8` decimals) using integer `BigInt` scaling rejects binary float/exponent drift (`1e-5`), while `URL` scheme + no-userinfo checks prevent `javascript:` links on user-supplied pricing sources.
+- **Planner Cost & LLVM JIT**: PostgreSQL triggers LLVM JIT compilation when estimated cost clears `jit_above_cost` (`100000`); inflated `generate_series` join estimates (`35M`) turned an `83 ms` scan into a `500–906 ms` query.
+- **Interview Questions**:
+  1. *Q: Why set `gcTime: 0` and call `mutation.reset()` after displaying a one-time API key?* A: React Query retains mutation `data` in memory until garbage collected; resetting on close guarantees plaintext credentials cannot linger in cache or dev tools.
+  2. *Q: Why avoid `parseFloat` or `<input type="number">` for 8-decimal USD rates?* A: Binary floats misrepresent decimals and accept exponents; string + `BigInt` integer scaling validates exact `NUMERIC(18, 8)` precision client-side.
+  3. *Q: Why skip network calls on `/api-keys` for viewers in React instead of relying solely on server `403`?* A: Server enforcement prevents unauthorized data access, while frontend gating prevents noisy `403` probes and protects non-admin users from dead actions.
+  4. *Q: Why can `EXPLAIN ANALYZE` be 6x slower than raw scan time on small analytical tables?* A: Inflated CTE/SRF cost estimates trigger PostgreSQL LLVM JIT compilation overhead (~420–615 ms) that dominates fast in-memory sequential scans.
+
+---
+
 ## Learning Notes — Milestone 12a: Dashboard Data Layer, Runtime Contracts, Chart Safety & Code Splitting
 
 - **Server State vs UI State**: UI filter state (`?range=` via `useSearchParams`, Recent tab filter) lives synchronously in URL/component state, while remote telemetry caches stay in TanStack Query (`staleTime: 30_000`, `refetchInterval: 60_000`, `refetchIntervalInBackground: false`, `refetchOnWindowFocus: true`).

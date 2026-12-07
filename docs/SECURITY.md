@@ -140,6 +140,9 @@ Kestrel uses a shared-database, shared-schema multi-tenancy model isolated at th
   - All telemetry strings (`app_name`, `provider`, `model`, `error_type`) are treated as untrusted input and rendered strictly as React text children; `dangerouslySetInnerHTML` is forbidden across `frontend/src/features` and `frontend/src/pages`.
   - ECharts tooltip formatters use `renderMode: "richText"` and output only UTC timestamps and numeric counts/latencies (never HTML strings, never API-supplied text).
   - Runtime response validators throw `ApiError` (`kind: "contract"`) with the fixed safe message `"Unexpected response from the server."`, never echoing response body fragments to UI or errors.
+- **API Keys & Pricing Setup Security (ADR-048)**:
+  - `/api-keys` gates viewer accounts in UI (`"Admin access required"` without firing `/api/v1/api-keys` requests), uses `cache: "no-store"`, keeps newly created `kst_...` secrets strictly in ephemeral React component state (`gcTime: 0` and `mutation.reset()` on dialog close), and never writes API key secrets to `localStorage`, `sessionStorage`, URLs, logs, or React Query cache.
+  - `/pricing` validates external `source_url` links strictly (`http:`/`https:`, `<= 2048` chars, no embedded userinfo) and falls back to plain non-clickable text when invalid.
 
 ---
 

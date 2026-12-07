@@ -19,9 +19,10 @@
   - Milestone 11a: Model pricing rules (`model_prices`, migration `0005`), exact `Decimal` cost math & plain-string JSON serialization, `/api/v1/pricing/{models,unpriced,backfill}`, live ingest price snapshotting, dev-only deterministic demo seed CLI (`app.cli.seed_demo`), and 222 passing backend PostgreSQL tests (Tag: `m11a-pricing-seed`).
   - Milestone 11b: Workspace analytics API (`/api/v1/analytics/{summary,timeseries,breakdown,latency-distribution,cost-anomalies}`), `statement_timeout` protection, 9 new analytics PostgreSQL tests (231 total backend tests), `docs/AUDIT_ACTIONS.md`, `docs/ANALYTICS.md`, `docs/PERFORMANCE.md` benchmarked against scratch `kestrel_perf`, and ADR-044/045 (Tag: `m11b-analytics-api`).
   - Milestone 12a: Dashboard page (`/dashboard`), runtime contract validators, formatters, `neutral` delta polarity, lazy ECharts chunk splitting, XSS/accessibility tests (52 Vitest tests + live `test:live` contract check), M11b seed/audit follow-ups (235 backend tests), and ADR-046/047 (Tag: `m12a-dashboard`).
-- **Current Milestone**: Milestone 12a complete (Milestone 9b remains ON HOLD pending the author's RAG app details).
+  - Milestone 12b: Setup pages (`/api-keys` admin-only with reveal-once hygiene, `/pricing` read/write + backfill + `REAL_DATA_GUIDE.md`), Dashboard polish (precision `<1M`, non-partial sparklines, top-right legends/UTC, 5-col Top models, `New` deltas on zero prior requests), `seed_demo` non-future/2% error/`example.com` fixes, ADR-025/`SECURITY.md`/`PERFORMANCE.md` reconciliations (239 backend tests, 63 Vitest tests + extended live check), and ADR-048 (Tag: `m12b-setup-pages`).
+- **Current Milestone**: Milestone 12b complete (Milestone 9b remains ON HOLD pending the author's RAG app details).
 - **Known Bugs**: None.
-- **Next Action**: Milestone 12b — Frontend Usage, Costs & Performance pages — or Milestone 9b once RAG app path/library/provider are supplied.
+- **Next Action**: Milestone 12c — Frontend Usage, Costs & Performance pages — or Milestone 9b once RAG app path/library/provider are supplied.
 
 ## Development Workflow
 - **Direct-to-Main**: Development proceeds directly on branch `main` using Conventional Commits. No feature branch overhead or pull request delays for solo implementation.
