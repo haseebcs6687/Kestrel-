@@ -15,6 +15,7 @@ import {
   formatPercent,
   formatPercentagePoints,
   formatUsd,
+  formatUtcBucketLabel,
   formatUtcDateTime,
   formatUtcTime,
   percentChange,
@@ -82,8 +83,11 @@ describe("Range helper, demo workspace detection, formatters, and deltaFor polic
   it("formatters handle edge values and fixed en-US output", () => {
     expect(formatCompactNumber(0)).toBe("0");
     expect(formatCompactNumber(999)).toBe("999");
-    expect(formatCompactNumber(1000)).toBe("1K");
-    expect(formatCompactNumber(1200)).toBe("1.2K");
+    expect(formatCompactNumber(2_008)).toBe("2,008");
+    expect(formatCompactNumber(13_993)).toBe("13,993");
+    expect(formatCompactNumber(58_131)).toBe("58,131");
+    expect(formatCompactNumber(999_999)).toBe("999,999");
+    expect(formatCompactNumber(1_000_000)).toBe("1M");
     expect(formatCompactNumber(1_234_567)).toBe("1.2M");
     expect(formatCompactNumber(3_400_000)).toBe("3.4M");
 
@@ -114,6 +118,9 @@ describe("Range helper, demo workspace detection, formatters, and deltaFor polic
 
     expect(formatUtcTime("2026-12-05T09:05:03Z")).toBe("09:05:03 UTC");
     expect(formatUtcDateTime("2026-12-05T09:05:03Z")).toBe("2026-12-05 09:05:03 UTC");
+    expect(formatUtcBucketLabel("2026-12-01T13:00:00Z", "hour")).toBe("13:00");
+    expect(formatUtcBucketLabel("2026-12-01T13:00:00Z", "hour", true)).toBe("Dec 1 13:00");
+    expect(formatUtcBucketLabel("2026-11-06T00:00:00Z", "day")).toBe("Nov 6");
   });
 
   it("percentChange and deltaFor implement polarity, New, zero, percentage points, and coverage rules", () => {
@@ -171,6 +178,19 @@ describe("Range helper, demo workspace detection, formatters, and deltaFor polic
       value: "20.0%",
       direction: "up",
       polarity: "lower_is_better",
+    });
+    // Zero previous requests -> "New" even for cost where previous coverage is null
+    expect(deltaFor("cost", 12, 0, { current: 0.9, previous: null, previousRequests: 0 })).toEqual({
+      kind: "new",
+      value: "New",
+      direction: "flat",
+      polarity: "neutral",
+    });
+    // Non-zero previous requests with coverage drift > 10 pp -> "Not comparable"
+    expect(deltaFor("cost", 12, 0, { current: 0.9, previous: 0, previousRequests: 100 })).toEqual({
+      kind: "not_comparable",
+      label: "Not comparable",
+      reason: "price coverage changed",
     });
   });
 });

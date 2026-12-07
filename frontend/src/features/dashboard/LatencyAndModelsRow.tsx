@@ -43,36 +43,46 @@ const topModelsColumns: Array<TableColumn<BreakdownItem>> = [
   {
     key: "model",
     header: "Model",
-    cell: (row) => <span className="font-medium text-heading">{row.model ?? "—"}</span>,
-  },
-  {
-    key: "provider",
-    header: "Provider",
-    cell: (row) => row.provider ?? "—",
+    cell: (row) => (
+      <div className="min-w-0">
+        <div className="font-medium text-heading break-words [overflow-wrap:anywhere]">
+          {row.model ?? "—"}
+        </div>
+        <div className="text-xs text-muted-foreground break-words [overflow-wrap:anywhere]">
+          {row.provider ?? "—"}
+        </div>
+      </div>
+    ),
   },
   {
     key: "requests",
     header: "Requests",
     align: "right",
-    cell: (row) => formatInteger(row.requests),
+    cell: (row) => <span className="whitespace-nowrap">{formatInteger(row.requests)}</span>,
   },
   {
     key: "tokens",
     header: "Tokens",
     align: "right",
-    cell: (row) => formatCompactNumber(row.total_tokens),
+    cell: (row) => (
+      <span className="whitespace-nowrap">{formatCompactNumber(row.total_tokens)}</span>
+    ),
   },
   {
     key: "cost",
     header: "Est. cost",
     align: "right",
-    cell: (row) => (row.priced_requests === 0 ? "—" : formatUsd(row.estimated_cost_usd)),
+    cell: (row) => (
+      <span className="whitespace-nowrap">
+        {row.priced_requests === 0 ? "—" : formatUsd(row.estimated_cost_usd)}
+      </span>
+    ),
   },
   {
     key: "p95",
     header: "p95",
     align: "right",
-    cell: (row) => formatMs(row.p95_latency_ms),
+    cell: (row) => <span className="whitespace-nowrap">{formatMs(row.p95_latency_ms)}</span>,
   },
 ];
 

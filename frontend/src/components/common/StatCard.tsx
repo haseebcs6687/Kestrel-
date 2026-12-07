@@ -47,8 +47,8 @@ export function StatCard({
   loading = false,
 }: StatCardProps) {
   return (
-    <Card>
-      <CardContent className="pt-5">
+    <Card className="h-full">
+      <CardContent className="flex h-full flex-col pt-5">
         {loading ? (
           <div className="space-y-3" data-testid="stat-card-skeleton" aria-busy="true">
             <Skeleton className="h-4 w-32" />
@@ -56,23 +56,25 @@ export function StatCard({
             <Skeleton className="h-11 w-full" />
           </div>
         ) : (
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex h-full flex-col gap-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                 <p className="text-xs font-medium whitespace-normal break-words text-muted-foreground">
                   {label}
                 </p>
                 {badge}
               </div>
-              {delta ? (
-                <DeltaBadge
-                  value={delta.value}
-                  direction={delta.direction}
-                  polarity={delta.polarity}
-                />
-              ) : (
-                deltaExtra
-              )}
+              <div className="shrink-0">
+                {delta ? (
+                  <DeltaBadge
+                    value={delta.value}
+                    direction={delta.direction}
+                    polarity={delta.polarity}
+                  />
+                ) : (
+                  deltaExtra
+                )}
+              </div>
             </div>
 
             <div className="flex items-baseline gap-1.5">
@@ -84,17 +86,19 @@ export function StatCard({
 
             {subText && <div className="text-xs text-muted-foreground">{subText}</div>}
 
-            {sparkline && (
-              <Suspense fallback={<Skeleton className="h-11 w-full" />}>
-                <LazySparkline
-                  data={sparkline.data}
-                  ariaLabel={sparkline.ariaLabel}
-                  tone={sparkline.tone}
-                />
-              </Suspense>
-            )}
-
             {footnote && <div className="text-xs text-muted-foreground">{footnote}</div>}
+
+            <div className="mt-auto h-11 w-full">
+              {sparkline && (
+                <Suspense fallback={<Skeleton className="h-11 w-full" />}>
+                  <LazySparkline
+                    data={sparkline.data}
+                    ariaLabel={sparkline.ariaLabel}
+                    tone={sparkline.tone}
+                  />
+                </Suspense>
+              )}
+            </div>
           </div>
         )}
       </CardContent>

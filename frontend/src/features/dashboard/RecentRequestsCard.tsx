@@ -27,13 +27,17 @@ const recentEventColumns: Array<TableColumn<UsageEventRead>> = [
   {
     key: "app_name",
     header: "App",
-    cell: (row) => <span className="font-medium text-heading">{row.app_name}</span>,
+    cell: (row) => (
+      <span className="font-medium text-heading break-words [overflow-wrap:anywhere]">
+        {row.app_name}
+      </span>
+    ),
   },
   {
     key: "provider_model",
     header: "Provider / Model",
     cell: (row) => (
-      <span>
+      <span className="break-words [overflow-wrap:anywhere]">
         {row.provider} / {row.model}
       </span>
     ),
@@ -42,13 +46,17 @@ const recentEventColumns: Array<TableColumn<UsageEventRead>> = [
     key: "tokens",
     header: "Tokens (in / out)",
     align: "right",
-    cell: (row) => `${formatInteger(row.input_tokens)} / ${formatInteger(row.output_tokens)}`,
+    cell: (row) => (
+      <span className="whitespace-nowrap">
+        {formatInteger(row.input_tokens)} / {formatInteger(row.output_tokens)}
+      </span>
+    ),
   },
   {
     key: "latency",
     header: "Latency",
     align: "right",
-    cell: (row) => formatMs(row.latency_ms),
+    cell: (row) => <span className="whitespace-nowrap">{formatMs(row.latency_ms)}</span>,
   },
   {
     key: "status",

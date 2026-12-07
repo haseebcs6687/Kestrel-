@@ -36,11 +36,16 @@ export function formatUtcShortTime(value: Date | number | string): string {
 }
 
 /** Format chart category label in UTC for hourly or daily timeseries buckets. */
-export function formatUtcBucketLabel(iso: string, interval: TimeseriesInterval): string {
+export function formatUtcBucketLabel(
+  iso: string,
+  interval: TimeseriesInterval,
+  includeDate = false,
+): string {
   const d = toDate(iso);
   if (Number.isNaN(d.getTime())) return iso;
   if (interval === "hour") {
-    return `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
+    const timePart = `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
+    return includeDate ? `${UTC_MONTH_FORMATTER.format(d)} ${timePart}` : timePart;
   }
   return UTC_MONTH_FORMATTER.format(d);
 }

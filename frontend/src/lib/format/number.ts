@@ -26,6 +26,9 @@ const usdStandardFormatter = new Intl.NumberFormat("en-US", {
 });
 
 export function formatCompactNumber(value: number): string {
+  if (Math.abs(value) < 1_000_000) {
+    return formatInteger(value);
+  }
   return compactFormatter.format(value);
 }
 

@@ -6,6 +6,7 @@ export type DeltaMetric = "requests" | "tokens" | "cost" | "error_rate" | "laten
 export interface CostCoverageComparison {
   current: number | null;
   previous: number | null;
+  previousRequests?: number;
 }
 
 export type DeltaDescriptor =
@@ -38,7 +39,13 @@ function resolvePolarity(metric: DeltaMetric): DeltaPolarity {
 }
 
 function hasCoverageDrift(coverages?: CostCoverageComparison): boolean {
-  if (!coverages || coverages.current === null || coverages.previous === null) {
+  if (!coverages) {
+    return true;
+  }
+  if (coverages.previousRequests === 0) {
+    return false;
+  }
+  if (coverages.current === null || coverages.previous === null) {
     return true;
   }
   // Compare integer basis points (0..10000) to avoid IEEE-754 drift such as |0.9 - 0.8| > 0.1.

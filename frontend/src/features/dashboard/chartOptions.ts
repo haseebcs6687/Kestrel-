@@ -75,6 +75,16 @@ export function buildLatencyChartAriaLabel(
   return `Latency ${unitLabel} over successful requests, ${spanLabel}, p95 ${formatMs(overallP95Ms)}`;
 }
 
+export function shouldIncludeDateOnHourlyAxis(points: TimeseriesPoint[]): boolean {
+  if (points.length < 2) return false;
+  const firstMs = Date.parse(points[0]!.bucket_start);
+  const lastMs = Date.parse(points[points.length - 1]!.bucket_start);
+  if (!Number.isFinite(firstMs) || !Number.isFinite(lastMs)) {
+    return points.length > 48;
+  }
+  return lastMs - firstMs > 48 * 3_600_000;
+}
+
 /**
  * Pure option builder for the stacked "Requests over time" ECharts bar chart.
  * Only timestamps, counts, and static series names are used (no API-supplied strings).
@@ -84,7 +94,8 @@ export function buildRequestsChartOption(
   interval: TimeseriesInterval,
   colors: ChartThemeColors = DEFAULT_CHART_COLORS,
 ) {
-  const categories = points.map((p) => formatUtcBucketLabel(p.bucket_start, interval));
+  const includeDate = interval === "hour" && shouldIncludeDateOnHourlyAxis(points);
+  const categories = points.map((p) => formatUtcBucketLabel(p.bucket_start, interval, includeDate));
 
   const successfulData: RequestsPointDatum[] = points.map((p) => ({
     value: Math.max(0, p.requests - p.errors),
@@ -128,20 +139,21 @@ export function buildRequestsChartOption(
     },
     legend: {
       show: true,
-      bottom: 0,
+      top: 0,
+      right: 16,
       textStyle: { color: colors.mutedText, fontSize: 12 },
     },
     grid: {
-      top: 24,
-      right: 16,
-      bottom: 56,
+      top: 36,
+      right: 44,
+      bottom: 28,
       left: 56,
     },
     xAxis: {
       type: "category" as const,
       name: "UTC",
-      nameLocation: "middle" as const,
-      nameGap: 26,
+      nameLocation: "end" as const,
+      nameGap: 10,
       nameTextStyle: { color: colors.mutedText, fontSize: 11 },
       data: categories,
       axisLine: { lineStyle: { color: colors.grid } },
@@ -187,7 +199,8 @@ export function buildLatencyChartOption(
   interval: TimeseriesInterval,
   colors: ChartThemeColors = DEFAULT_CHART_COLORS,
 ) {
-  const categories = points.map((p) => formatUtcBucketLabel(p.bucket_start, interval));
+  const includeDate = interval === "hour" && shouldIncludeDateOnHourlyAxis(points);
+  const categories = points.map((p) => formatUtcBucketLabel(p.bucket_start, interval, includeDate));
   const p50Color = colors.secondary;
   const p95Color = colors.primary;
   const p99Color = withAlphaColor(colors.primary, 0.55);
@@ -216,20 +229,21 @@ export function buildLatencyChartOption(
     },
     legend: {
       show: true,
-      bottom: 0,
+      top: 0,
+      right: 16,
       textStyle: { color: colors.mutedText, fontSize: 12 },
     },
     grid: {
-      top: 24,
-      right: 16,
-      bottom: 56,
+      top: 36,
+      right: 44,
+      bottom: 28,
       left: 56,
     },
     xAxis: {
       type: "category" as const,
       name: "UTC",
-      nameLocation: "middle" as const,
-      nameGap: 26,
+      nameLocation: "end" as const,
+      nameGap: 10,
       nameTextStyle: { color: colors.mutedText, fontSize: 11 },
       data: categories,
       axisLine: { lineStyle: { color: colors.grid } },

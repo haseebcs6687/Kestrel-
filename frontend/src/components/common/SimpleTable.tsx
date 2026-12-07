@@ -41,7 +41,7 @@ export function SimpleTable<T>({
                 key={col.key}
                 scope="col"
                 className={cn(
-                  "px-4 py-3 whitespace-nowrap",
+                  "px-3 py-2.5 whitespace-nowrap",
                   col.align === "right" ? "text-right" : "text-left",
                 )}
               >
@@ -57,8 +57,10 @@ export function SimpleTable<T>({
                 <td
                   key={col.key}
                   className={cn(
-                    "px-4 py-3 text-card-foreground",
-                    col.align === "right" ? "text-right tabular-nums" : "text-left",
+                    "px-3 py-2.5 text-card-foreground",
+                    col.align === "right"
+                      ? "text-right whitespace-nowrap tabular-nums"
+                      : "text-left",
                   )}
                 >
                   {col.cell(row)}

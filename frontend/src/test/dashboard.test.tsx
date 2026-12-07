@@ -15,6 +15,7 @@ import {
   buildRequestsChartAriaLabel,
   buildRequestsChartOption,
 } from "@/features/dashboard/chartOptions";
+import { selectSparklinePoints } from "@/features/dashboard/KpiRow";
 import { _resetSessionStateForTests } from "@/lib/api/session";
 import { clearAccessToken } from "@/lib/api/tokenStore";
 import type {
@@ -331,19 +332,37 @@ describe("DashboardPage, chart safety, code splitting, and accessibility", () =>
 
     const { container } = renderDashboard("/dashboard");
 
-    expect(await screen.findByText("1.2K")).toBeInTheDocument();
+    expect(await screen.findByText("1,200")).toBeInTheDocument();
     expect(screen.getByTitle("1,200")).toBeInTheDocument();
-    expect(screen.getByText("100K")).toBeInTheDocument();
+    expect(screen.getByText("100,000")).toBeInTheDocument();
+    expect(screen.getByTitle("100,000")).toBeInTheDocument();
     expect(screen.getByText("measured 75% / estimated 25%")).toBeInTheDocument();
 
     // Cost card checks
     expect(screen.getByText("$12.50")).toBeInTheDocument();
-    expect(screen.getAllByText("Partial").some((el) => el.dataset.variant === "warning")).toBe(
-      true,
-    );
-    expect(screen.getByText("Priced: 92% of requests")).toBeInTheDocument();
+    expect(
+      screen.queryAllByText("Partial").filter((el) => el.dataset.variant === "warning"),
+    ).toHaveLength(0);
+    expect(screen.getByText("Priced: 92% of requests · Partial")).toBeInTheDocument();
     expect(screen.getByText("100 requests unpriced")).toBeInTheDocument();
     expect(screen.getByText("Estimated at list price")).toBeInTheDocument();
+
+    // Top models table uses 5 columns with provider subtitle and nowrap numeric cells
+    const modelsTable = screen.getByRole("table", { name: "Top 5 models" });
+    expect(Array.from(modelsTable.querySelectorAll("th")).map((th) => th.textContent)).toEqual([
+      "Model",
+      "Requests",
+      "Tokens",
+      "Est. cost",
+      "p95",
+    ]);
+    expect(modelsTable).toHaveTextContent("demo-gpt-4o-mini");
+    expect(modelsTable).toHaveTextContent("openai");
+    expect(modelsTable.querySelectorAll("td.whitespace-nowrap").length).toBeGreaterThanOrEqual(4);
+
+    // Recent requests keeps single-line tokens and latency cells
+    const recentTable = screen.getByRole("table", { name: "Recent requests" });
+    expect(recentTable.querySelectorAll("td.whitespace-nowrap").length).toBeGreaterThanOrEqual(4);
 
     // Error rate card
     expect(screen.getByText("1.00%")).toBeInTheDocument();
@@ -401,7 +420,7 @@ describe("DashboardPage, chart safety, code splitting, and accessibility", () =>
     expect(axeResults).toHaveNoViolations();
   }, 15_000);
 
-  it("handles cost unpriced-only, Not comparable, New delta, and hides demo banner on non-demo slug", async () => {
+  it("handles cost unpriced-only, Not comparable with prior requests, New delta when previous empty, and hides demo banner", async () => {
     const base = makeSummary();
     const customSummary: SummaryResponse = {
       ...base,
@@ -414,7 +433,7 @@ describe("DashboardPage, chart safety, code splitting, and accessibility", () =>
       },
       previous: {
         ...base.previous,
-        requests: 0,
+        requests: 100,
         errors: 0,
         error_rate: 0,
         total_tokens: 0,
@@ -441,7 +460,7 @@ describe("DashboardPage, chart safety, code splitting, and accessibility", () =>
       }),
     );
 
-    renderDashboard("/dashboard");
+    const firstView = renderDashboard("/dashboard");
 
     expect(await screen.findByText("No prices configured")).toBeInTheDocument();
     const costCard = screen.getByText("No prices configured").closest('[data-slot="card"]')!;
@@ -450,6 +469,49 @@ describe("DashboardPage, chart safety, code splitting, and accessibility", () =>
     expect(screen.getByTestId("delta-not-comparable")).toHaveTextContent("Not comparable");
     expect(screen.getAllByText("New").length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText("Sample data — this is a demo workspace")).not.toBeInTheDocument();
+    firstView.unmount();
+
+    // When previous.requests === 0 (e.g. newly seeded demo workspace), all 4 KPI cards show New
+    const freshPrevSummary: SummaryResponse = {
+      ...base,
+      previous: {
+        requests: 0,
+        errors: 0,
+        error_rate: 0,
+        input_tokens: 0,
+        output_tokens: 0,
+        total_tokens: 0,
+        measured_total_tokens: 0,
+        estimated_total_tokens: 0,
+        estimated_cost_usd: "0.00000000",
+        priced_requests: 0,
+        unpriced_requests: 0,
+        cost_coverage: null,
+        avg_latency_ms: null,
+        p50_latency_ms: null,
+        p95_latency_ms: null,
+        p99_latency_ms: null,
+      },
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        const authResp = makeAuthFetchHandlers("demo-kestrel")(url);
+        if (authResp) return authResp;
+        if (url.includes("/api/v1/analytics/summary")) return jsonResponse(freshPrevSummary);
+        if (url.includes("/api/v1/analytics/timeseries")) return jsonResponse(SAMPLE_TIMESERIES);
+        if (url.includes("by=provider")) return jsonResponse(SAMPLE_PROVIDER_BREAKDOWN);
+        if (url.includes("by=model")) return jsonResponse(SAMPLE_MODEL_BREAKDOWN);
+        if (url.includes("/api/v1/usage/events")) return jsonResponse(SAMPLE_EVENTS);
+        throw new Error(`Unexpected fetch ${url}`);
+      }),
+    );
+
+    renderDashboard("/dashboard");
+    expect(await screen.findByText("$12.50")).toBeInTheDocument();
+    expect(screen.queryByTestId("delta-not-comparable")).not.toBeInTheDocument();
+    expect(screen.getAllByText("New")).toHaveLength(4);
   });
 
   it("renders onboarding card when workspace has zero telemetry anywhere, and empty-range state when range is empty", async () => {
@@ -583,7 +645,7 @@ describe("DashboardPage, chart safety, code splitting, and accessibility", () =>
     const { container } = renderDashboard("/dashboard");
 
     // Other cards render cleanly while provider card shows contract error + Retry
-    expect(await screen.findByText("1.2K")).toBeInTheDocument();
+    expect(await screen.findByText("1,200")).toBeInTheDocument();
     expect(await screen.findByText("Unexpected response from the server.")).toBeInTheDocument();
     expect(screen.queryByText("RAW_SECRET_TEXT")).not.toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
@@ -639,7 +701,7 @@ describe("DashboardPage, chart safety, code splitting, and accessibility", () =>
     expect(screen.getByRole("tab", { name: "24h" })).toHaveAttribute("aria-selected", "true");
 
     resolveSummary(jsonResponse(makeSummary()));
-    expect(await screen.findByText("1.2K")).toBeInTheDocument();
+    expect(await screen.findByText("1,200")).toBeInTheDocument();
 
     // RangeTabs keyboard arrow -> 7d updates URL and requests interval=hour
     const tab24h = screen.getByRole("tab", { name: "24h" });
@@ -751,7 +813,33 @@ describe("DashboardPage, chart safety, code splitting, and accessibility", () =>
     const latOpt = buildLatencyChartOption(SAMPLE_TIMESERIES.points, "hour", CHART_COLORS);
 
     expect(reqOpt.xAxis.name).toBe("UTC");
+    expect(reqOpt.xAxis.nameLocation).toBe("end");
+    expect(reqOpt.legend.top).toBe(0);
+    expect(reqOpt.legend.right).toBe(16);
     expect(latOpt.xAxis.name).toBe("UTC");
+    expect(latOpt.xAxis.nameLocation).toBe("end");
+    expect(latOpt.legend.top).toBe(0);
+    expect(latOpt.legend.right).toBe(16);
+
+    // Sparkline excludes boundary partial points
+    expect(selectSparklinePoints(SAMPLE_TIMESERIES.points)).toHaveLength(1);
+    expect(selectSparklinePoints(SAMPLE_TIMESERIES.points)[0]?.requests).toBe(500);
+
+    // Hourly > 48h includes UTC date while daily keeps "Nov 6"
+    const multiDayHourly = [
+      { ...SAMPLE_TIMESERIES.points[1]!, bucket_start: "2026-12-01T13:00:00Z" },
+      { ...SAMPLE_TIMESERIES.points[1]!, bucket_start: "2026-12-04T15:00:00Z" },
+    ];
+    expect(buildRequestsChartOption(multiDayHourly, "hour").xAxis.data).toEqual([
+      "Dec 1 13:00",
+      "Dec 4 15:00",
+    ]);
+    expect(
+      buildLatencyChartOption(
+        [{ ...SAMPLE_TIMESERIES.points[1]!, bucket_start: "2026-11-06T00:00:00Z" }],
+        "day",
+      ).xAxis.data,
+    ).toEqual(["Nov 6"]);
     expect(reqOpt.series[0]?.data).toHaveLength(SAMPLE_TIMESERIES.points.length);
     expect(reqOpt.series[1]?.data).toHaveLength(SAMPLE_TIMESERIES.points.length);
     expect(reqOpt.series[0]?.data[0]?.itemStyle.opacity).toBe(0.45);

@@ -13,7 +13,11 @@ import {
   formatUsd,
   type DeltaDescriptor,
 } from "@/lib/format";
-import type { SummaryResponse, TimeseriesResponse } from "@/lib/types";
+import type { SummaryResponse, TimeseriesPoint, TimeseriesResponse } from "@/lib/types";
+
+export function selectSparklinePoints(points: TimeseriesPoint[]): TimeseriesPoint[] {
+  return points.filter((p) => !p.partial);
+}
 
 interface KpiRowProps {
   summary: SummaryResponse | undefined;
@@ -104,6 +108,7 @@ export function KpiRow({
 
   const { current, previous } = summary;
   const points = timeseries?.points ?? [];
+  const sparklinePoints = selectSparklinePoints(points);
 
   const measuredPct =
     current.total_tokens > 0
@@ -123,6 +128,7 @@ export function KpiRow({
     {
       current: current.cost_coverage,
       previous: previous.cost_coverage,
+      previousRequests: previous.requests,
     },
   );
 
@@ -142,9 +148,9 @@ export function KpiRow({
         valueTitle={formatInteger(current.requests)}
         deltaExtra={renderDeltaElement(requestsDelta)}
         sparkline={
-          points.length > 0
+          sparklinePoints.length > 0
             ? {
-                data: points.map((p) => p.requests),
+                data: sparklinePoints.map((p) => p.requests),
                 ariaLabel: "Requests sparkline (UTC)",
                 tone: "primary",
               }
@@ -159,9 +165,9 @@ export function KpiRow({
         subText={`measured ${measuredPct}% / estimated ${estimatedPct}%`}
         deltaExtra={renderDeltaElement(tokensDelta)}
         sparkline={
-          points.length > 0
+          sparklinePoints.length > 0
             ? {
-                data: points.map((p) => p.total_tokens),
+                data: sparklinePoints.map((p) => p.total_tokens),
                 ariaLabel: "Tokens sparkline (UTC)",
                 tone: "primary",
               }
@@ -172,14 +178,16 @@ export function KpiRow({
       <StatCard
         label="Estimated cost"
         value={costValue}
-        badge={isPartialCoverage ? <Badge variant="warning">Partial</Badge> : undefined}
         deltaExtra={renderDeltaElement(costDelta)}
         subText={
           <div className="space-y-0.5">
             {isUnpricedOnly ? (
               <p>No prices configured</p>
             ) : (
-              <p>Priced: {formatPercent(current.cost_coverage, 0)} of requests</p>
+              <p>
+                Priced: {formatPercent(current.cost_coverage, 0)} of requests
+                {isPartialCoverage ? " · Partial" : null}
+              </p>
             )}
             {current.unpriced_requests > 0 && (
               <p>{formatInteger(current.unpriced_requests)} requests unpriced</p>
@@ -188,9 +196,9 @@ export function KpiRow({
         }
         footnote="Estimated at list price"
         sparkline={
-          points.length > 0
+          sparklinePoints.length > 0
             ? {
-                data: points.map((p) => Number(p.estimated_cost_usd)),
+                data: sparklinePoints.map((p) => Number(p.estimated_cost_usd)),
                 ariaLabel: "Estimated cost sparkline (UTC)",
                 tone: "primary",
               }
@@ -204,9 +212,9 @@ export function KpiRow({
         subText={`${formatInteger(current.errors)} of ${formatInteger(current.requests)} requests failed`}
         deltaExtra={renderDeltaElement(errorDelta)}
         sparkline={
-          points.length > 0
+          sparklinePoints.length > 0
             ? {
-                data: points.map((p) => Number((p.error_rate * 100).toFixed(2))),
+                data: sparklinePoints.map((p) => Number((p.error_rate * 100).toFixed(2))),
                 ariaLabel: "Error rate sparkline (UTC)",
                 tone: "danger",
               }
