@@ -89,6 +89,13 @@ export const NAV_GROUPS: NavGroup[] = [
         adminOnly: true,
       },
       {
+        id: "pricing",
+        label: "Pricing",
+        to: "/pricing",
+        icon: DollarSign,
+        enabled: true,
+      },
+      {
         id: "users",
         label: "Users",
         to: "/users",

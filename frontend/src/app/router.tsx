@@ -3,10 +3,11 @@ import { Navigate, type RouteObject } from "react-router";
 import { PublicOnly, RequireAuth } from "@/components/auth/RouteGuards";
 import { Skeleton } from "@/components/common/Skeleton";
 import { AppShell } from "@/components/layout/AppShell";
-import { DashboardPage } from "@/pages/DashboardPage";
 import { ApiKeysPage } from "@/pages/ApiKeysPage";
+import { DashboardPage } from "@/pages/DashboardPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
+import { PricingPage } from "@/pages/PricingPage";
 import { RegisterPage } from "@/pages/RegisterPage";
 
 export function buildRoutes(includeDesignSystem: boolean): RouteObject[] {
@@ -27,6 +28,7 @@ export function buildRoutes(includeDesignSystem: boolean): RouteObject[] {
           children: [
             { path: "/dashboard", element: <DashboardPage /> },
             { path: "/api-keys", element: <ApiKeysPage /> },
+            { path: "/pricing", element: <PricingPage /> },
           ],
         },
       ],
