@@ -29,6 +29,7 @@ export interface ApiFetchOptions {
   body?: unknown;
   headers?: Record<string, string>;
   auth?: boolean;
+  cache?: RequestCache;
   signal?: AbortSignal;
 }
 
@@ -62,6 +63,12 @@ function selectSafeHttpErrorMessage(path: string, status: number): string {
   }
   if (path === "/api/v1/auth/register" && status === 409) {
     return "That email is already registered.";
+  }
+  if (path === "/api/v1/api-keys" && status === 409) {
+    return "Active API key limit reached (20). Revoke an existing key before creating another.";
+  }
+  if (path === "/api/v1/pricing/models" && status === 409) {
+    return "A price for this model and effective date already exists.";
   }
   if (status === 401) {
     return "Your session has expired. Please sign in again.";
@@ -125,7 +132,8 @@ async function executeFetch<T>(
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  const isAuthEndpoint = normalizedPath.startsWith("/api/v1/auth");
+  const isSensitiveNoStoreEndpoint =
+    normalizedPath.startsWith("/api/v1/auth") || normalizedPath.startsWith("/api/v1/api-keys");
 
   let response: Response;
   try {
@@ -134,7 +142,7 @@ async function executeFetch<T>(
       headers,
       body: encodedBody,
       credentials: "same-origin",
-      cache: isAuthEndpoint ? "no-store" : "default",
+      cache: options.cache ?? (isSensitiveNoStoreEndpoint ? "no-store" : "default"),
       signal: controller.signal,
     });
   } catch {

@@ -1,4 +1,17 @@
-import { ApiError, SAFE_CONTRACT_ERROR_MESSAGE } from "@/lib/api/errors";
+import {
+  MONEY_8_DECIMALS_REGEX,
+  asBoolean,
+  asFiniteNumber,
+  asIsoTimestampString,
+  asMoneyString,
+  asNonNegativeInt,
+  asNullableFiniteNumber,
+  asNullableMoneyString,
+  asNullableString,
+  asRecord,
+  asString,
+  throwContractError,
+} from "@/lib/api/contract";
 import type {
   AnalyticsFilterEcho,
   AnalyticsPeriod,
@@ -13,85 +26,10 @@ import type {
   UsageEventRead,
 } from "@/lib/types";
 
-export const MONEY_8_DECIMALS_REGEX = /^\d+\.\d{8}$/;
+export { MONEY_8_DECIMALS_REGEX };
 
 const VALID_INTERVALS: ReadonlySet<string> = new Set<TimeseriesInterval>(["hour", "day"]);
 const VALID_BREAKDOWN_BY: ReadonlySet<string> = new Set<BreakdownBy>(["provider", "model", "app"]);
-
-function throwContractError(): never {
-  throw new ApiError({
-    status: null,
-    kind: "contract",
-    message: SAFE_CONTRACT_ERROR_MESSAGE,
-  });
-}
-
-function asRecord(value: unknown): Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throwContractError();
-  }
-  return value as Record<string, unknown>;
-}
-
-function asString(value: unknown): string {
-  if (typeof value !== "string") {
-    throwContractError();
-  }
-  return value;
-}
-
-function asIsoTimestampString(value: unknown): string {
-  const raw = asString(value);
-  if (raw.length === 0 || Number.isNaN(Date.parse(raw))) {
-    throwContractError();
-  }
-  return raw;
-}
-
-function asNullableString(value: unknown): string | null {
-  if (value === null) return null;
-  if (typeof value === "string") return value;
-  throwContractError();
-}
-
-function asBoolean(value: unknown): boolean {
-  if (typeof value !== "boolean") {
-    throwContractError();
-  }
-  return value;
-}
-
-function asNonNegativeInt(value: unknown): number {
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
-    throwContractError();
-  }
-  return value;
-}
-
-function asFiniteNumber(value: unknown): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) {
-    throwContractError();
-  }
-  return value;
-}
-
-function asNullableFiniteNumber(value: unknown): number | null {
-  if (value === null) return null;
-  return asFiniteNumber(value);
-}
-
-function asMoneyString(value: unknown): string {
-  const raw = asString(value);
-  if (!MONEY_8_DECIMALS_REGEX.test(raw)) {
-    throwContractError();
-  }
-  return raw;
-}
-
-function asNullableMoneyString(value: unknown): string | null {
-  if (value === null) return null;
-  return asMoneyString(value);
-}
 
 function parseAnalyticsPeriod(raw: unknown): AnalyticsPeriod {
   const obj = asRecord(raw);

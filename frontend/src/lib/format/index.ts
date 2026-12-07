@@ -17,5 +17,6 @@ export {
   formatMs,
   formatPercent,
   formatPercentagePoints,
+  formatPricePer1M,
   formatUsd,
 } from "@/lib/format/number";

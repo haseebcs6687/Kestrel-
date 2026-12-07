@@ -1,0 +1,181 @@
+const PROVIDER_REGEX = /^[a-z0-9][a-z0-9._-]*$/;
+
+function hasControlCharacters(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code < 32 || code === 127) {
+      return true;
+    }
+  }
+  return false;
+}
+const DECIMAL_INPUT_REGEX = /^\d+(?:\.\d+)?$/;
+const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+const USD_SCALE = 100_000_000n;
+const MAX_USD_PER_1M_SCALED = 100_000n * USD_SCALE;
+const MIN_EFFECTIVE_DATE = "2000-01-01";
+const MAX_FUTURE_EFFECTIVE_DAYS = 366;
+
+export type ValidationResult<T> = { ok: true; value: T } | { ok: false; error: string };
+
+/** Validate and trim an API key name (1..120 characters, no control chars). */
+export function validateApiKeyName(raw: string): ValidationResult<string> {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return { ok: false, error: "API key name is required." };
+  }
+  if (hasControlCharacters(trimmed)) {
+    return { ok: false, error: "API key name must not contain control characters." };
+  }
+  if (trimmed.length > 120) {
+    return { ok: false, error: "API key name must be 120 characters or fewer." };
+  }
+  return { ok: true, value: trimmed };
+}
+
+/** Normalize (trim + lowercase) and validate a provider identifier. */
+export function validateProvider(raw: string): ValidationResult<string> {
+  const normalized = raw.trim().toLowerCase();
+  if (normalized.length === 0) {
+    return { ok: false, error: "Provider is required." };
+  }
+  if (normalized.length > 64) {
+    return { ok: false, error: "Provider must be 64 characters or fewer." };
+  }
+  if (!PROVIDER_REGEX.test(normalized)) {
+    return {
+      ok: false,
+      error:
+        "Provider must start with a lowercase letter or digit and use only a-z, 0-9, ., _, or -.",
+    };
+  }
+  return { ok: true, value: normalized };
+}
+
+/** Validate and trim a model identifier (1..128 characters, no control chars). */
+export function validateModelName(raw: string): ValidationResult<string> {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return { ok: false, error: "Model name is required." };
+  }
+  if (hasControlCharacters(trimmed)) {
+    return { ok: false, error: "Model name must not contain control characters." };
+  }
+  if (trimmed.length > 128) {
+    return { ok: false, error: "Model name must be 128 characters or fewer." };
+  }
+  return { ok: true, value: trimmed };
+}
+
+/**
+ * Validate a decimal USD per 1M token rate (`0` to `100000`, up to 8 decimal places)
+ * strictly using string/BigInt integer arithmetic (never binary floats).
+ */
+export function validateUsdPer1m(raw: string, fieldLabel = "Rate"): ValidationResult<string> {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return { ok: false, error: `${fieldLabel} is required.` };
+  }
+  if (!DECIMAL_INPUT_REGEX.test(trimmed)) {
+    return {
+      ok: false,
+      error: `${fieldLabel} must be a plain non-negative decimal number (no exponents or symbols).`,
+    };
+  }
+  const [intRaw = "0", fracRaw = ""] = trimmed.split(".");
+  if (fracRaw.length > 8) {
+    return { ok: false, error: `${fieldLabel} supports at most 8 decimal places.` };
+  }
+  const intPart = BigInt(intRaw);
+  const fracPart = BigInt(fracRaw.padEnd(8, "0"));
+  const scaled = intPart * USD_SCALE + fracPart;
+  if (scaled < 0n || scaled > MAX_USD_PER_1M_SCALED) {
+    return { ok: false, error: `${fieldLabel} must be between 0 and 100000.` };
+  }
+  const normalizedFrac = fracRaw.padEnd(8, "0");
+  return { ok: true, value: `${intPart.toString()}.${normalizedFrac}` };
+}
+
+/** Parse an HTTP/HTTPS URL <= 2048 chars with no userinfo or control chars. */
+function parseSafeHttpUrl(raw: string): URL | null {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0 || trimmed.length > 2048 || hasControlCharacters(trimmed)) {
+    return null;
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    return null;
+  }
+  if (!parsed.hostname || parsed.username !== "" || parsed.password !== "") {
+    return null;
+  }
+  return parsed;
+}
+
+/** Return hostname for safe http/https URLs (without userinfo), otherwise null. */
+export function extractSafeHttpHostname(raw: string): string | null {
+  return parseSafeHttpUrl(raw)?.hostname ?? null;
+}
+
+/** Validate a pricing rule `source_url` (`http://` or `https://`, <= 2048 chars, no userinfo). */
+export function validateSourceUrl(raw: string): ValidationResult<string> {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return { ok: false, error: "Source URL is required." };
+  }
+  if (trimmed.length > 2048) {
+    return { ok: false, error: "Source URL must be 2048 characters or fewer." };
+  }
+  if (hasControlCharacters(trimmed)) {
+    return { ok: false, error: "Source URL must not contain control characters." };
+  }
+  if (!parseSafeHttpUrl(trimmed)) {
+    return {
+      ok: false,
+      error: "Source URL must be a valid http:// or https:// URL without embedded credentials.",
+    };
+  }
+  return { ok: true, value: trimmed };
+}
+
+/** Compute UTC today (`YYYY-MM-DD`) plus optional offset in days. */
+export function utcTodayIso(offsetDays = 0, now = new Date()): string {
+  const utcMidnight = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + offsetDays),
+  );
+  return utcMidnight.toISOString().slice(0, 10);
+}
+
+/** Validate an effective-from UTC date (`2000-01-01` through UTC today + 366 days). */
+export function validateEffectiveFromDate(raw: string, now = new Date()): ValidationResult<string> {
+  const trimmed = raw.trim();
+  if (!ISO_DATE_REGEX.test(trimmed)) {
+    return { ok: false, error: "Effective date must use YYYY-MM-DD format." };
+  }
+  const [yStr, mStr, dStr] = trimmed.split("-");
+  const year = Number(yStr);
+  const month = Number(mStr);
+  const day = Number(dStr);
+  const roundTrip = new Date(Date.UTC(year, month - 1, day));
+  if (
+    roundTrip.getUTCFullYear() !== year ||
+    roundTrip.getUTCMonth() !== month - 1 ||
+    roundTrip.getUTCDate() !== day
+  ) {
+    return { ok: false, error: "Effective date is not a valid calendar date." };
+  }
+  const maxDate = utcTodayIso(MAX_FUTURE_EFFECTIVE_DAYS, now);
+  if (trimmed < MIN_EFFECTIVE_DATE || trimmed > maxDate) {
+    return {
+      ok: false,
+      error: `Effective date must be between ${MIN_EFFECTIVE_DATE} and ${maxDate}.`,
+    };
+  }
+  return { ok: true, value: trimmed };
+}

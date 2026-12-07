@@ -101,3 +101,23 @@ export function formatUsd(raw: string): string {
   }
   return `$${usdStandardFormatter.format(numeric)}`;
 }
+
+/**
+ * Format an 8-decimal plain USD string (`^\d+\.\d{8}$`) as a per-1M token rate
+ * using pure string grouping (zero floating-point arithmetic), keeping 2..8 decimals.
+ */
+export function formatPricePer1M(raw: string): string {
+  if (!MONEY_8_DECIMALS_REGEX.test(raw)) {
+    throw new ApiError({
+      status: null,
+      kind: "contract",
+      message: SAFE_CONTRACT_ERROR_MESSAGE,
+    });
+  }
+  const [intRaw = "0", fracRaw = "00000000"] = raw.split(".");
+  const normalizedInt = intRaw.replace(/^0+(?=\d)/, "");
+  const groupedInt = normalizedInt.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const trimmedFrac = fracRaw.replace(/0+$/, "");
+  const displayFrac = trimmedFrac.length >= 2 ? trimmedFrac : trimmedFrac.padEnd(2, "0");
+  return `$${groupedInt}.${displayFrac}`;
+}

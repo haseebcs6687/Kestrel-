@@ -226,6 +226,16 @@ export interface UsageEventRead {
   cost_basis: string;
 }
 
+/** backend/app/modules/pricing/schemas.py -> PriceCreate */
+export interface CreatePriceRequest {
+  provider: string;
+  model: string;
+  input_per_1m_usd: string;
+  output_per_1m_usd: string;
+  source_url: string;
+  effective_from: string;
+}
+
 /** backend/app/modules/pricing/schemas.py -> PriceRead */
 export interface PriceRead {
   id: string;
@@ -239,7 +249,7 @@ export interface PriceRead {
   created_at: string;
 }
 
-/** backend/app/modules/pricing/schemas.py -> UnpricedModelRead */
+/** backend/app/modules/pricing/schemas.py -> UnpricedModelItem */
 export interface UnpricedModelRead {
   provider: string;
   model: string;
@@ -248,9 +258,42 @@ export interface UnpricedModelRead {
   last_seen_at: string;
 }
 
+/** backend/app/modules/pricing/schemas.py -> BackfillRequest */
+export interface BackfillRequest {
+  provider?: string | null;
+  model?: string | null;
+  from_date?: string | null;
+  to_date?: string | null;
+}
+
 /** backend/app/modules/pricing/schemas.py -> BackfillResponse */
 export interface BackfillResponse {
   updated: number;
   skipped: number;
   more_available: boolean;
+}
+
+/** backend/app/modules/api_keys/schemas.py -> CreateApiKeyRequest */
+export interface CreateApiKeyRequest {
+  name: string;
+}
+
+/** backend/app/modules/api_keys/schemas.py -> ApiKeyCreatedResponse */
+export interface ApiKeyCreatedResponse {
+  id: string;
+  name: string;
+  key_prefix: string;
+  key: string;
+  created_at: string;
+}
+
+/** backend/app/modules/api_keys/schemas.py -> ApiKeyRead */
+export interface ApiKeyRead {
+  id: string;
+  name: string;
+  key_prefix: string;
+  created_at: string;
+  last_used_at: string | null;
+  revoked_at: string | null;
+  created_by_user_id: string | null;
 }
