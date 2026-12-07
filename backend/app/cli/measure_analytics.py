@@ -160,6 +160,28 @@ def _collect_db_and_env_facts(session: Session, workspace_id: uuid.UUID) -> dict
     }
 
 
+SUPPORTED_ENDPOINTS: tuple[str, ...] = (
+    "summary",
+    "timeseries",
+    "breakdown_model",
+    "breakdown_provider",
+    "latency_distribution",
+    "cost_anomalies",
+    "usage_feed",
+)
+
+
+def _filter_targets(
+    targets: list[tuple[str, str, dict[str, Any]]],
+    selected_endpoints: list[str] | None,
+) -> list[tuple[str, str, dict[str, Any]]]:
+    """Filter endpoint targets when --endpoint flags were explicitly supplied."""
+    if not selected_endpoints:
+        return targets
+    wanted = set(selected_endpoints)
+    return [item for item in targets if item[0] in wanted]
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m app.cli.measure_analytics",
@@ -169,6 +191,14 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--email", default="demo@example.com", help="Demo user email.")
     parser.add_argument("--repeats", type=int, default=20, help="Measured requests per cell.")
     parser.add_argument("--warmups", type=int, default=3, help="Warmup requests per cell.")
+    parser.add_argument(
+        "--endpoint",
+        dest="endpoints",
+        action="append",
+        choices=SUPPORTED_ENDPOINTS,
+        default=None,
+        help="Optional endpoint name filter (repeatable).",
+    )
     parser.add_argument("--output", type=str, default=None, help="Output JSON report path.")
     return parser
 
@@ -255,7 +285,7 @@ def main(argv: list[str] | None = None) -> int:
                 ("usage_feed", "/api/v1/usage/events", {"limit": 50}),
             ]
 
-            for ep_name, path, q_params in targets:
+            for ep_name, path, q_params in _filter_targets(targets, args.endpoints):
                 for _ in range(args.warmups):
                     w_resp = client.get(path, params=q_params, headers=headers)
                     if w_resp.status_code != 200:

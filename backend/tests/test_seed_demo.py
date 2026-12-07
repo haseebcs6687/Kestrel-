@@ -414,3 +414,19 @@ def test_generate_events_baseline_error_rate_and_google_spike() -> None:
         assert len(prov_rows) > 1000
         prov_rate = sum(1 for ev in prov_rows if ev["status"] == "error") / len(prov_rows)
         assert 0.015 <= prov_rate <= 0.03, f"Unexpected {provider} baseline rate: {prov_rate:.4f}"
+
+
+def test_measure_analytics_endpoint_filter_validation() -> None:
+    """Verify measure_analytics --endpoint parser and filter helper accept valid endpoints."""
+    from app.cli import measure_analytics
+
+    parser = measure_analytics._build_parser()
+    parsed = parser.parse_args(["--endpoint", "cost_anomalies", "--endpoint", "summary"])
+    assert parsed.endpoints == ["cost_anomalies", "summary"]
+
+    sample = [("summary", "/a", {}), ("cost_anomalies", "/b", {}), ("usage_feed", "/c", {})]
+    assert [name for name, _, _ in measure_analytics._filter_targets(sample, parsed.endpoints)] == [
+        "summary",
+        "cost_anomalies",
+    ]
+    assert measure_analytics._filter_targets(sample, None) == sample

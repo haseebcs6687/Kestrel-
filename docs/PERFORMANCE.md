@@ -69,6 +69,14 @@
 | `T2 breakdown_model` | Limit | Seq Scan | 0.943 ms | 899.424 ms | shared hit=16131 read=67, temp read=6109 written=5931 |
 | `T2 timeseries_day` | Merge Left Join | Seq Scan | 0.860 ms | 698.143 ms | shared hit=16105 read=87, temp read=4329 written=4342 |
 
+## Reconciliation: `cost_anomalies` Tier 1 EXPLAIN vs HTTP p95
+Follow-up empirical investigation on a freshly seeded scratch `kestrel_perf` database (`118,521` events over 30 days, `postgres:17` default `jit=on`, `jit_above_cost=100000`, `jit_optimize_above_cost=500000`) explained the discrepancy between the M11b Tier 1 `cost_anomalies` 30d EXPLAIN time (`1,351.802 ms`) and HTTP p95 (`179.70 ms`):
+- **Planner cost inflation & LLVM JIT overhead**: PostgreSQL estimates `cost=35001633` on the `daily` CTE cross-join against `generate_series(..., interval '1 day')`, exceeding all JIT thresholds (`jit_optimize_above_cost=500000`). PostgreSQL compiles 38 LLVM JIT functions before running the scan:
+  - Cold `EXPLAIN (ANALYZE, BUFFERS)` (`shared read=3193`): **906.106 ms** total (**614.666 ms** JIT alone).
+  - Warm `EXPLAIN (ANALYZE, BUFFERS)` (`shared hit=3193`, two runs): **521.902 ms** (**443.149 ms** JIT) and **500.137 ms** (**423.238 ms** JIT).
+  - Warm `EXPLAIN (ANALYZE, BUFFERS)` with `SET LOCAL jit = off` (`shared hit=3193`): **82.932 ms** total (`Seq Scan` 36.6 ms, `HashAggregate` 79.2 ms).
+- **Re-measured HTTP baseline (`measure_analytics --endpoint cost_anomalies`, 3 warmups, 20 repeats)**: `24h` **p95 447.66 ms** (med 406.88 ms), `7d` **p95 486.91 ms** (med 385.00 ms), `30d` **p95 558.96 ms** (med 446.02 ms) — matching the warm JIT-enabled query time (`~500 ms`), still well below the `1,000 ms` target. (If latency approaches budgets later, disabling session/local JIT or bounding `generate_series` eliminates the ~420–615 ms compilation cost.)
+
 ## Conclusions & Decision Rule
 - Maximum Tier 1 (`120000` events) 30d `p95` latency was **188.09 ms** (well under the `1,000 ms` threshold); **no Migration `0006` or rollup table was added** (ADR-044).
 - For single-tenant high-selectivity 30d scans, PostgreSQL selects `Seq Scan` / `Parallel Seq Scan`, whereas narrow top-50 feed queries (`usage_feed`) use `ix_usage_events_workspace_id_occurred_at` (`< 1 ms` execution).

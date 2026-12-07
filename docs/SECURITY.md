@@ -111,7 +111,7 @@ Kestrel uses a shared-database, shared-schema multi-tenancy model isolated at th
 - **Access Token In-Memory Only (ADR-018)**: Short-lived access tokens (15-minute lifespan) are retained strictly in JavaScript application memory (React state/context). They must **never** be written to `localStorage`, `sessionStorage`, or client-side storage.
 - **Cookie Handling**: Browsers manage the `kestrel_refresh` cookie automatically. The client application code cannot and should not attempt to read or modify it.
 - **CSRF Defense-in-Depth**: Because refresh cookies use `SameSite=Strict`, cross-site requests are blocked by modern browsers. For defense-in-depth, `/api/v1/auth/refresh` and `/api/v1/auth/logout` require the custom header `X-Kestrel-Client: web`. Cross-origin HTML forms and scripts cannot set custom headers without CORS preflight approval.
-- **Silent Refresh Strategy**: The frontend schedules silent background refreshes at 80–90% of token lifespan (e.g., at minute 13 of a 15-minute token) by querying `/api/v1/auth/refresh`.
+- **Refresh Strategy**: The frontend attempts a silent cookie refresh at page load and reactively after HTTP `401` responses via `/api/v1/auth/refresh` with in-tab single-flight deduplication (and cross-tab Web Locks where supported), rather than running proactive background timers at a percentage of token lifetime.
 - **Logout Flow**: Calling `/api/v1/auth/logout` drops the in-memory access token, revokes the server-side session family, and receives a cookie deletion instruction.
 
 ---
