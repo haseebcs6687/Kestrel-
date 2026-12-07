@@ -1,7 +1,7 @@
 """Tests for deterministic demo seed CLI generation, idempotency, --reset, and safety guards."""
 
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.cli.seed_demo import (
+    DEMO_MODEL_CATALOG,
     DEMO_WORKSPACE_SLUG,
     SeedGuardError,
     ensure_cli_seed_allowed,
@@ -294,3 +295,122 @@ def test_seed_demo_allowed_on_non_perf_db_and_measure_still_refuses(
     finally:
         reset_db_connections()
         get_settings.cache_clear()
+
+
+def test_demo_prices_use_example_com_source_url(db_session: Session) -> None:
+    """Verify every demo catalog spec and inserted ModelPrice uses example.com source URL."""
+    priced_specs = [s for s in DEMO_MODEL_CATALOG if s.input_per_1m_usd is not None]
+    assert len(priced_specs) == 3
+    assert all(s.source_url == "https://example.com/kestrel-demo-prices" for s in priced_specs)
+
+    fixed_now = datetime(2026, 12, 5, 1, 37, 0, tzinfo=UTC)
+    res = seed_demo(
+        db_session,
+        email="demo_urls@example.com",
+        password="ValidLongPassword123!",
+        days=2,
+        events_per_day=10,
+        seed=42,
+        now=fixed_now,
+    )
+    prices = db_session.scalars(
+        select(ModelPrice).where(ModelPrice.workspace_id == uuid.UUID(res.workspace_id))
+    ).all()
+    assert len(prices) == 3
+    assert all(p.source_url == "https://example.com/kestrel-demo-prices" for p in prices)
+
+
+def test_generate_events_respects_now_and_partial_current_utc_day(db_session: Session) -> None:
+    """Events never exceed now; partial day scales count and spend spike stays relative."""
+    fixed_now = datetime(2026, 12, 5, 1, 37, 0, tzinfo=UTC)
+    events_per_day = 2400
+    days = 5
+
+    first = generate_events(days=days, events_per_day=events_per_day, seed=42, now=fixed_now)
+    second = generate_events(days=days, events_per_day=events_per_day, seed=42, now=fixed_now)
+    assert first == second
+    assert all(ev["occurred_at"] <= fixed_now for ev in first)
+
+    elapsed_seconds = 1 * 3600 + 37 * 60
+    expected_today = round(events_per_day * elapsed_seconds / 86_400)
+    today_events = [ev for ev in first if ev["occurred_at"].date() == fixed_now.date()]
+    assert len(today_events) == expected_today
+    assert len(first) == (days - 1) * events_per_day + expected_today
+
+    # Spend spike remains 2 days before now's UTC date and <= now
+    spike_day = (fixed_now - timedelta(days=2)).date()
+    spike_events = [
+        ev
+        for ev in first
+        if ev["occurred_at"].date() == spike_day
+        and ev["app_name"] == "demo-summarizer"
+        and ev["input_tokens"] >= 6_000 * 8
+    ]
+    assert len(spike_events) > 0
+
+    # Midnight UTC edge produces 0 events for current partial day
+    midnight_now = datetime(2026, 12, 5, 0, 0, 0, tzinfo=UTC)
+    midnight_events = generate_events(days=3, events_per_day=500, seed=42, now=midnight_now)
+    assert all(ev["occurred_at"] <= midnight_now for ev in midnight_events)
+    assert [ev for ev in midnight_events if ev["occurred_at"].date() == midnight_now.date()] == []
+
+    # Seed into DB and verify analytics 30d total matches inserted_events
+    res = seed_demo(
+        db_session,
+        email="demo_partial@example.com",
+        password="ValidLongPassword123!",
+        days=5,
+        events_per_day=120,
+        seed=42,
+        now=fixed_now,
+    )
+    ws_id = uuid.UUID(res.workspace_id)
+    future_count = db_session.scalar(
+        select(func.count(UsageEvent.id)).where(
+            UsageEvent.workspace_id == ws_id,
+            UsageEvent.occurred_at > fixed_now,
+        )
+    )
+    assert future_count == 0
+    total_count = db_session.scalar(
+        select(func.count(UsageEvent.id)).where(UsageEvent.workspace_id == ws_id)
+    )
+    assert total_count == res.inserted_events
+
+
+def test_generate_events_baseline_error_rate_and_google_spike() -> None:
+    """Baseline errors stay ~2% across providers with one 3h ~25% google spike 3d prior."""
+    fixed_now = datetime(2026, 12, 10, 12, 0, 0, tzinfo=UTC)
+    events = generate_events(days=10, events_per_day=2500, seed=42, now=fixed_now)
+    assert len(events) > 20_000
+
+    spike_end = fixed_now - timedelta(days=3)
+    spike_start = spike_end - timedelta(hours=3)
+
+    in_spike_google = [
+        ev
+        for ev in events
+        if ev["provider"] == "google" and spike_start <= ev["occurred_at"] <= spike_end
+    ]
+    outside_spike = [
+        ev
+        for ev in events
+        if not (ev["provider"] == "google" and spike_start <= ev["occurred_at"] <= spike_end)
+    ]
+
+    assert len(in_spike_google) >= 20
+    spike_err_rate = sum(1 for ev in in_spike_google if ev["status"] == "error") / len(
+        in_spike_google
+    )
+    assert 0.15 <= spike_err_rate <= 0.40
+
+    overall_base_rate = sum(1 for ev in outside_spike if ev["status"] == "error") / len(
+        outside_spike
+    )
+    assert 0.015 <= overall_base_rate <= 0.03
+
+    for provider in ("openai", "anthropic", "google"):
+        prov_rows = [ev for ev in outside_spike if ev["provider"] == provider]
+        assert len(prov_rows) > 1000
+        prov_rate = sum(1 for ev in prov_rows if ev["status"] == "error") / len(prov_rows)
+        assert 0.015 <= prov_rate <= 0.03, f"Unexpected {provider} baseline rate: {prov_rate:.4f}"

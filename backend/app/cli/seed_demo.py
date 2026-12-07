@@ -30,8 +30,10 @@ from app.modules.workspaces.models import Workspace
 DEMO_WORKSPACE_NAME = "Kestrel Demo Workspace"
 DEMO_WORKSPACE_SLUG = "demo-kestrel"
 DEMO_PASSWORD_ENV_VAR = "KESTREL_DEMO_PASSWORD"  # noqa: S105
+DEMO_PRICE_SOURCE_URL = "https://example.com/kestrel-demo-prices"
 MIN_DEMO_PASSWORD_LEN = 12
 INSERT_CHUNK_SIZE = 2000
+SECONDS_PER_DAY = 86_400
 
 DEMO_APPS: tuple[str, ...] = (
     "demo-support-bot",
@@ -65,7 +67,7 @@ DEMO_MODEL_CATALOG: tuple[DemoModelSpec, ...] = (
         model="demo-gpt-4o",
         input_per_1m_usd=Decimal("2.50000000"),
         output_per_1m_usd=Decimal("10.00000000"),
-        source_url="https://openai.com/api/pricing/",
+        source_url=DEMO_PRICE_SOURCE_URL,
         weight=40,
     ),
     DemoModelSpec(
@@ -73,7 +75,7 @@ DEMO_MODEL_CATALOG: tuple[DemoModelSpec, ...] = (
         model="demo-claude-sonnet",
         input_per_1m_usd=Decimal("3.00000000"),
         output_per_1m_usd=Decimal("15.00000000"),
-        source_url="https://www.anthropic.com/pricing",
+        source_url=DEMO_PRICE_SOURCE_URL,
         weight=30,
     ),
     DemoModelSpec(
@@ -81,7 +83,7 @@ DEMO_MODEL_CATALOG: tuple[DemoModelSpec, ...] = (
         model="demo-gemini-flash",
         input_per_1m_usd=Decimal("0.07500000"),
         output_per_1m_usd=Decimal("0.30000000"),
-        source_url="https://ai.google.dev/pricing",
+        source_url=DEMO_PRICE_SOURCE_URL,
         weight=20,
     ),
     DemoModelSpec(
@@ -113,12 +115,26 @@ class SeedResult:
     reset_performed: bool
 
 
+def _resolve_anchor_now(
+    *,
+    now: datetime | None,
+    reference_date: date | None,
+) -> datetime:
+    """Resolve the UTC anchor timestamp for deterministic or real-time seeding."""
+    if now is not None:
+        return now.astimezone(UTC) if now.tzinfo is not None else now.replace(tzinfo=UTC)
+    if reference_date is not None:
+        return datetime.combine(reference_date, time.max, tzinfo=UTC)
+    return datetime.now(UTC)
+
+
 def generate_events(
     *,
     days: int,
     events_per_day: int,
     seed: int,
     reference_date: date | None = None,
+    now: datetime | None = None,
 ) -> list[dict[str, Any]]:
     """Generate deterministic usage telemetry event dicts using random.Random(seed)."""
     if days < 1 or days > 365:
@@ -126,7 +142,11 @@ def generate_events(
     if events_per_day < 1 or events_per_day > 50_000:
         raise ValueError("events_per_day must be between 1 and 50000")
 
-    anchor_date = reference_date or datetime.now(UTC).date()
+    effective_now = _resolve_anchor_now(now=now, reference_date=reference_date)
+    anchor_date = effective_now.date()
+    spike_window_end = effective_now - timedelta(days=3)
+    spike_window_start = spike_window_end - timedelta(hours=3)
+
     rng = random.Random(seed)  # noqa: S311
     models = list(DEMO_MODEL_CATALOG)
     weights = [m.weight for m in models]
@@ -137,12 +157,19 @@ def generate_events(
     for day_offset in range(days - 1, -1, -1):
         event_day = anchor_date - timedelta(days=day_offset)
         day_start = datetime.combine(event_day, time.min, tzinfo=UTC)
+        if day_offset == 0:
+            elapsed_seconds = max(0.0, (effective_now - day_start).total_seconds())
+            day_events = max(0, round(events_per_day * elapsed_seconds / SECONDS_PER_DAY))
+            max_second = max(0, min(SECONDS_PER_DAY - 1, int(elapsed_seconds)))
+        else:
+            day_events = events_per_day
+            max_second = SECONDS_PER_DAY - 1
 
-        for idx in range(events_per_day):
+        for idx in range(day_events):
             spec = rng.choices(models, weights=weights, k=1)[0]
             app_name = rng.choice(DEMO_APPS)
 
-            second_of_day = rng.randint(0, 86_399)
+            second_of_day = rng.randint(0, max_second)
             occurred_at = day_start + timedelta(seconds=second_of_day)
 
             input_tokens = rng.randint(120, 12_000)
@@ -150,7 +177,12 @@ def generate_events(
             token_source = "measured" if rng.random() < 0.92 else "estimated"
             latency_ms = rng.randint(140, 4_200)
 
-            is_error = rng.random() < 0.06
+            err_roll = rng.random()
+            in_google_error_spike = (
+                spec.provider == "google" and spike_window_start <= occurred_at <= spike_window_end
+            )
+            error_prob = 0.25 if in_google_error_spike else 0.02
+            is_error = err_roll < error_prob
             status = "error" if is_error else "success"
             error_type = rng.choice(DEMO_ERROR_TYPES) if is_error else None
             if is_error and rng.random() < 0.5:
@@ -240,6 +272,7 @@ def seed_demo(
     reset: bool = False,
     workspace_slug: str = DEMO_WORKSPACE_SLUG,
     reference_date: date | None = None,
+    now: datetime | None = None,
 ) -> SeedResult:
     """Populate deterministic demo workspace, user, pricing rules, and telemetry events."""
     _assert_dev_and_demo_slug(workspace_slug)
@@ -288,7 +321,8 @@ def seed_demo(
     else:
         user = existing_user
 
-    anchor_date = reference_date or datetime.now(UTC).date()
+    effective_now = _resolve_anchor_now(now=now, reference_date=reference_date)
+    anchor_date = effective_now.date()
     effective_from_date = anchor_date - timedelta(days=days + 1)
 
     inserted_prices = 0
@@ -303,7 +337,7 @@ def seed_demo(
                 model=spec.model,
                 input_per_1m_usd=spec.input_per_1m_usd,
                 output_per_1m_usd=spec.output_per_1m_usd,
-                source_url=spec.source_url or "https://example.com/pricing",
+                source_url=spec.source_url or DEMO_PRICE_SOURCE_URL,
                 effective_from=effective_from_date,
                 created_by_user_id=user.id,
             )
@@ -324,7 +358,8 @@ def seed_demo(
         days=days,
         events_per_day=events_per_day,
         seed=seed,
-        reference_date=anchor_date,
+        reference_date=reference_date,
+        now=effective_now,
     )
 
     price_cache: dict[tuple[str, str, date], Any] = {}
@@ -526,6 +561,7 @@ def main(argv: list[str] | None = None) -> int:
                 events_per_day=args.events_per_day,
                 seed=args.seed,
                 reset=False,
+                now=datetime.now(UTC),
             )
         except SeedGuardError as exc:
             session.rollback()
