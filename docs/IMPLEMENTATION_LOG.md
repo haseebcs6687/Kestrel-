@@ -1,5 +1,21 @@
 # Implementation Log — Kestrel AI Control Center
 
+## 2026-12-18 — Milestone 9b: Real-Provider Examples, Offline Contract Tests & M12b Follow-Ups
+
+### Objectives
+- Part 0 — Milestone 12b Follow-Ups (`docs/ARCHITECTURE_DECISIONS.md`, `frontend/src/app/router.tsx`):
+  - Recorded read-only `kestrel` dev DB baseline counts without modification; added `ADR-049` (end-to-end `^\d+\.\d{8}$` money string invariant across backend, runtime contract guards, and `BigInt`/string form formatting) and `ADR-050` (seed timestamps capped `<= now` with proportional partial UTC current day) complementing `ADR-032`/`ADR-048`.
+  - Converted `/dashboard`, `/api-keys`, `/pricing`, and `*` (`NotFoundPage`) in `router.tsx` to `React.lazy` with `<Suspense>` fallbacks while keeping `/login` and `/register` eager (`63/63` Vitest passing; entry JS reduced from `595.82 kB` / `181.47 kB` gzip to `502.65 kB` / `158.61 kB` gzip). Deferred JIT investigation to M12c.
+- Part 1 & Part 2 — Standalone `examples/` Project & Offline Contract Tests (`examples/`):
+  - Created `examples/` (`kestrel-examples`) `uv` workspace with path-editable `kestrel-client`, `openai`, `ollama`, `google-genai`, `pytest`, and `ruff` (`uv.lock` committed).
+  - Implemented `common.py` (env-only configuration, `--fail`, exit codes `0`/`1`/`2`, fail-safe `flush()`/`close()`, zero secret/prompt/response logging) plus `openai_compatible_chat.py`, `ollama_native_chat.py`, `gemini_generate.py`, and concise `examples/README.md`.
+  - Added 6 offline contract tests (`examples/tests/test_provider_contracts.py`) instantiating real `openai.types.chat.ChatCompletion`, `ollama.ChatResponse`, and `google.genai.types.GenerateContentResponse` objects wired to `httpx.MockTransport` verifying token counts, estimated fallback, provider/model/error status, privacy, `--fail`, and exit codes (`0`/`1`/`2`).
+- Part 3–5 — CI Job, Local Ollama Check & Docs (`.github/workflows/ci.yml`, `docs/`):
+  - Added `Examples: lint and tests` job (`uv sync --locked`, `ruff check .`, `ruff format --check .`, `pytest -ra`) in `.github/workflows/ci.yml`.
+  - Verified local Ollama probe (`127.0.0.1:11434` running with only `nomic-embed-text:latest` embedding model, no chat model pulled -> live chat skipped cleanly). Updated status, roadmap, TODO, and implementation log.
+
+---
+
 ## 2026-12-07 — Milestone 12b: Setup Pages (`/api-keys` & `/pricing`), Dashboard Polish & Seed Fixes
 
 ### Objectives
