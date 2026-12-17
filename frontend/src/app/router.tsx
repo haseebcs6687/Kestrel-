@@ -1,14 +1,27 @@
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, type ReactNode } from "react";
 import { Navigate, type RouteObject } from "react-router";
 import { PublicOnly, RequireAuth } from "@/components/auth/RouteGuards";
 import { Skeleton } from "@/components/common/Skeleton";
 import { AppShell } from "@/components/layout/AppShell";
-import { ApiKeysPage } from "@/pages/ApiKeysPage";
-import { DashboardPage } from "@/pages/DashboardPage";
 import { LoginPage } from "@/pages/LoginPage";
-import { NotFoundPage } from "@/pages/NotFoundPage";
-import { PricingPage } from "@/pages/PricingPage";
 import { RegisterPage } from "@/pages/RegisterPage";
+
+const LazyDashboardPage = lazy(() =>
+  import("@/pages/DashboardPage").then((m) => ({ default: m.DashboardPage })),
+);
+const LazyApiKeysPage = lazy(() =>
+  import("@/pages/ApiKeysPage").then((m) => ({ default: m.ApiKeysPage })),
+);
+const LazyPricingPage = lazy(() =>
+  import("@/pages/PricingPage").then((m) => ({ default: m.PricingPage })),
+);
+const LazyNotFoundPage = lazy(() =>
+  import("@/pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage })),
+);
+
+function withRouteSuspense(element: ReactNode): ReactNode {
+  return <Suspense fallback={<Skeleton className="h-40 w-full" />}>{element}</Suspense>;
+}
 
 export function buildRoutes(includeDesignSystem: boolean): RouteObject[] {
   const routes: RouteObject[] = [
@@ -26,9 +39,9 @@ export function buildRoutes(includeDesignSystem: boolean): RouteObject[] {
         {
           element: <AppShell />,
           children: [
-            { path: "/dashboard", element: <DashboardPage /> },
-            { path: "/api-keys", element: <ApiKeysPage /> },
-            { path: "/pricing", element: <PricingPage /> },
+            { path: "/dashboard", element: withRouteSuspense(<LazyDashboardPage />) },
+            { path: "/api-keys", element: withRouteSuspense(<LazyApiKeysPage />) },
+            { path: "/pricing", element: withRouteSuspense(<LazyPricingPage />) },
           ],
         },
       ],
@@ -42,17 +55,13 @@ export function buildRoutes(includeDesignSystem: boolean): RouteObject[] {
       children: [
         {
           path: "/design-system",
-          element: (
-            <Suspense fallback={<Skeleton className="h-40 w-full" />}>
-              <LazyDesignSystemPage />
-            </Suspense>
-          ),
+          element: withRouteSuspense(<LazyDesignSystemPage />),
         },
       ],
     });
   }
 
-  routes.push({ path: "*", element: <NotFoundPage /> });
+  routes.push({ path: "*", element: withRouteSuspense(<LazyNotFoundPage />) });
 
   return routes;
 }

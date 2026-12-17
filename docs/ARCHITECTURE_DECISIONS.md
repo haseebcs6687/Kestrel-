@@ -490,3 +490,24 @@
 - **Consequences**:
   - Viewers can inspect workspace rates and unpriced models on `/pricing` without seeing admin controls or leaking admin probes on `/api-keys`.
   - Secret leakage and client-side currency precision loss are prevented consistently across form validation and table rendering.
+
+---
+
+## ADR-049: End-to-End Monetary String Contract (`^\d+\.\d{8}$`) Across API Responses, Runtime Validators, and UI Formatting
+
+- **Status**: Accepted (2026-12-07)
+- **Context**: IEEE-754 binary floats silently round currency fractions (`0.1 + 0.2`) and serialize large or tiny amounts in scientific notation (`1e-5`), risking contract drift and precision loss across API boundaries and UI displays.
+- **Decision**: Serialize every backend monetary column (`model_prices`, `usage_events`, analytics spend) as a fixed 8-decimal plain string (`^\d+\.\d{8}$`), enforce that regex in frontend runtime contract validators (`contract.ts`, throwing `ApiError` `"contract"` on mismatch), and validate user-submitted USD/1M rates in forms strictly via string/`BigInt` `1e-8` integer scaling (`setupForms.ts`, `formatPricePer1M`) with zero floating-point arithmetic.
+- **Consequences**:
+  - Backend Decimal/PostgreSQL NUMERIC precision survives JSON serialization and client parsing intact.
+  - Unexpected float or exponent money payloads fail loudly at the client boundary instead of miscalculating spend.
+
+---
+
+## ADR-050: Demo Seed Timestamp Upper Bound (`occurred_at <= now`) and Proportional Partial Current UTC Day
+
+- **Status**: Accepted (2026-12-07)
+- **Context**: Generating fixed `events_per_day` across all 86,400 seconds of the current UTC day produced future-dated events (`occurred_at > now`) up to 22 hours ahead of wall-clock time, inflating recent tables and misaligning 30-day totals.
+- **Decision**: Pass the anchor UTC timestamp `now` into `app.cli.seed_demo.generate_events()`, cap every generated `occurred_at <= now`, and scale the current (`day_offset == 0`) UTC day proportionally to elapsed seconds (`max(0, round(events_per_day * elapsed_seconds / 86_400))`) while holding baseline errors at ~2% plus a single 3-hour `google` spike 3 days prior to `now`.
+- **Consequences**:
+  - Seeded 30-day analytics totals match inserted row counts exactly, and live tables never show future timestamps.
