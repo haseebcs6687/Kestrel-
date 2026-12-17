@@ -21,9 +21,10 @@
   - Milestone 12a: Dashboard page (`/dashboard`), runtime contract validators, formatters, `neutral` delta polarity, lazy ECharts chunk splitting, XSS/accessibility tests (52 Vitest tests + live `test:live` contract check), M11b seed/audit follow-ups (235 backend tests), and ADR-046/047 (Tag: `m12a-dashboard`).
   - Milestone 12b: Setup pages (`/api-keys` admin-only with reveal-once hygiene, `/pricing` read/write + backfill + `REAL_DATA_GUIDE.md`), Dashboard polish (precision `<1M`, non-partial sparklines, top-right legends/UTC, 5-col Top models, `New` deltas on zero prior requests), `seed_demo` non-future/2% error/`example.com` fixes, ADR-025/`SECURITY.md`/`PERFORMANCE.md` reconciliations (239 backend tests, 63 Vitest tests + extended live check), and ADR-048 (Tag: `m12b-setup-pages`).
   - Milestone 9b: Real-provider examples `uv` project (`examples/` `kestrel-examples` for OpenAI-compatible/Groq, native Ollama, Google Gemini), 6 offline real-response contract tests, `Examples: lint and tests` CI job, `ADR-049`/`ADR-050`, and lazy-loaded protected page routes (`595.82 kB -> 502.65 kB` entry JS) (Tag: `m9b-real-provider-examples`).
-- **Current Milestone**: Milestone 9b complete (Milestone 9c author RAG instrumentation remains ON HOLD pending RAG app path).
+  - Milestone 12c: Lazy-loaded `/usage`, `/costs`, and `/performance` analytics views, `latency-distribution` & `cost-anomalies` runtime validators/hooks, accessible chart data tables with `richText`-only tooltips, MENU navigation updates, and 69 passing Vitest tests (Tag: `m12c-analytics-pages`).
+- **Current Milestone**: Milestone 12c complete (Milestone 9c author RAG instrumentation remains ON HOLD pending RAG app path).
 - **Known Bugs**: None.
-- **Next Action**: Milestone 12c — Usage, Costs & Performance pages — or Milestone 9c once RAG app path/provider details are supplied.
+- **Next Action**: Milestone 13 (Alert rules engine & incident lifecycle) — or Milestone 9c once RAG app path/provider details are supplied.
 
 ## Development Workflow
 - **Direct-to-Main**: Development proceeds directly on branch `main` using Conventional Commits. No feature branch overhead or pull request delays for solo implementation.

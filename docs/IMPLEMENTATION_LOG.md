@@ -1,5 +1,16 @@
 # Implementation Log — Kestrel AI Control Center
 
+## 2026-12-18 — Milestone 12c: Usage, Costs & Performance Pages
+
+### Objectives
+- Part 1 — Analytics API Extensions & Analytical Pages (`frontend/src/`):
+  - Extended `lib/api/analytics/` (`validators.ts`, `client.ts`, `hooks.ts`, `index.ts`) with runtime contract parsers (`parseLatencyDistributionResponse`, `parseCostAnomaliesResponse`), query functions (`getLatencyDistribution`, `getCostAnomalies`, paginated/filterable `getUsageEvents`), TanStack Query hooks, `formatOptionalUsd`/`usdStringToChartValue` (`ADR-049`), shared `EChartCanvas`, `AnalyticsToolbar`, and `useUrlRange`.
+  - Built lazy-loaded `/usage` (`UsagePage.tsx`: status/provider/model/app/date-range filters, 25-row pagination via `limit + 1` lookahead, UTC timestamps, tokens, latency, status, error type, and `"—"` for unpriced cost), `/costs` (`CostsPage.tsx`: `Partial` cost-coverage banner, `"Estimated at list price"` cues, cost timeseries chart, provider & model spend tables + bar charts, and `/cost-anomalies` table), and `/performance` (`PerformancePage.tsx`: `p50`/`p95`/`p99` & error-rate KPIs, fixed-edge latency distribution histogram, latency percentiles timeseries, errors over time chart, and recent error-type breakdown); enabled `Usage`, `Costs`, and `Performance` links in `nav.ts` and registered lazy routes in `router.tsx`.
+- Part 2 & Part 3 — Tests & Docs (`frontend/src/test/`, `docs/`):
+  - Updated `layout.test.tsx` & `router.test.tsx`, extended `analytics-helpers-and-validators.test.ts`, and added `analytics-pages.test.tsx` verifying pure chart option safety (`renderMode: "richText"`, zero HTML/XSS tooltips, accessible `<details>` data tables), ECharts chunk isolation, interactive filters/pagination/states, zero console warnings/errors, and `vitest-axe` compliance (`69/69` Vitest tests passing). Updated `PROJECT_STATUS.md`, `ROADMAP.md`, `TODO.md`, `PROJECT_CONTEXT.md`, and `IMPLEMENTATION_LOG.md`.
+
+---
+
 ## 2026-12-18 — Milestone 9b: Real-Provider Examples, Offline Contract Tests & M12b Follow-Ups
 
 ### Objectives
