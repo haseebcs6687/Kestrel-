@@ -15,8 +15,10 @@ export {
   formatCompactNumber,
   formatInteger,
   formatMs,
+  formatOptionalUsd,
   formatPercent,
   formatPercentagePoints,
   formatPricePer1M,
   formatUsd,
+  usdStringToChartValue,
 } from "@/lib/format/number";

@@ -1,5 +1,7 @@
 export {
   getBreakdown,
+  getCostAnomalies,
+  getLatencyDistribution,
   getSummary,
   getTimeseries,
   getUsageEvents,
@@ -15,12 +17,17 @@ export {
   useAnalyticsBreakdown,
   useAnalyticsSummary,
   useAnalyticsTimeseries,
+  useCostAnomalies,
   useHasAnyEvents,
+  useLatencyDistribution,
   useRecentUsageEvents,
+  useUsageEvents,
 } from "@/lib/api/analytics/hooks";
 export {
   MONEY_8_DECIMALS_REGEX,
   parseBreakdownResponse,
+  parseCostAnomaliesResponse,
+  parseLatencyDistributionResponse,
   parseSummaryResponse,
   parseTimeseriesResponse,
   parseUsageEventsResponse,

@@ -1,12 +1,10 @@
-import { Activity, RefreshCw } from "lucide-react";
+import { Activity } from "lucide-react";
 import { useState } from "react";
-import { useSearchParams } from "react-router";
 import { useOptionalAuth } from "@/app/auth";
 import { useDocumentTitle } from "@/app/useDocumentTitle";
+import { AnalyticsRangeToolbar, DemoWorkspaceBanner } from "@/components/common/AnalyticsToolbar";
 import { EmptyState } from "@/components/common/EmptyState";
-import { RangeTabs, type RangeOption } from "@/components/common/RangeTabs";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   KpiRow,
@@ -15,7 +13,8 @@ import {
   RequestsAndProviderRow,
   type EventStatusFilter,
 } from "@/features/dashboard";
-import { isDemoWorkspace, parseRange } from "@/lib/analytics/range";
+import { isDemoWorkspace } from "@/lib/analytics/range";
+import { useUrlRange } from "@/lib/analytics/useUrlRange";
 import {
   useAnalyticsBreakdown,
   useAnalyticsSummary,
@@ -23,17 +22,16 @@ import {
   useHasAnyEvents,
   useRecentUsageEvents,
 } from "@/lib/api/analytics";
-import { formatUtcShortTime, formatUtcTime } from "@/lib/format";
+import { formatUtcShortTime } from "@/lib/format";
 
 export function DashboardPage() {
   useDocumentTitle("Dashboard · Kestrel");
   const auth = useOptionalAuth();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [range, setRange] = useUrlRange();
   const [statusFilter, setStatusFilter] = useState<EventStatusFilter>("all");
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
   const [manualRefreshing, setManualRefreshing] = useState(false);
 
-  const range = parseRange(searchParams.get("range"));
   const showDemoBanner = isDemoWorkspace(auth?.workspace?.slug);
 
   const hasAnyEventsQuery = useHasAnyEvents(true);
@@ -65,14 +63,6 @@ export function DashboardPage() {
     recentEventsQuery.dataUpdatedAt,
   );
 
-  function handleRangeChange(nextRange: RangeOption) {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      next.set("range", nextRange);
-      return next;
-    });
-  }
-
   async function handleRefresh() {
     setManualRefreshing(true);
     try {
@@ -103,41 +93,16 @@ export function DashboardPage() {
         breadcrumbs={[{ label: "Home", to: "/dashboard" }, { label: "Dashboard" }]}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <RangeTabs value={range} onChange={handleRangeChange} />
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="text-xs text-muted-foreground tabular-nums">
-            {latestUpdatedAt > 0
-              ? `Last updated ${formatUtcTime(latestUpdatedAt)}`
-              : "Loading UTC metrics..."}
-          </span>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => void handleRefresh()}
-            disabled={isAnyFetching}
-          >
-            <RefreshCw
-              className={isAnyFetching ? "size-3.5 animate-spin" : "size-3.5"}
-              aria-hidden="true"
-            />
-            <span>Refresh</span>
-          </Button>
-          <div role="status" aria-live="polite" className="sr-only">
-            {liveAnnouncement}
-          </div>
-        </div>
-      </div>
+      <AnalyticsRangeToolbar
+        range={range}
+        onRangeChange={setRange}
+        latestUpdatedAt={latestUpdatedAt}
+        isFetching={isAnyFetching}
+        liveAnnouncement={liveAnnouncement}
+        onRefresh={() => void handleRefresh()}
+      />
 
-      {showDemoBanner && (
-        <div
-          role="status"
-          className="rounded-md border border-border bg-info-bg px-4 py-2.5 text-sm font-medium text-info-fg"
-        >
-          Sample data — this is a demo workspace
-        </div>
-      )}
+      <DemoWorkspaceBanner visible={showDemoBanner} />
 
       {showOnboarding ? (
         <Card>

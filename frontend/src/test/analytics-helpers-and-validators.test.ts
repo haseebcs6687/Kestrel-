@@ -3,6 +3,8 @@ import { isDemoWorkspace, parseRange, rangeToParams } from "@/lib/analytics/rang
 import { ApiError, SAFE_CONTRACT_ERROR_MESSAGE } from "@/lib/api";
 import {
   parseBreakdownResponse,
+  parseCostAnomaliesResponse,
+  parseLatencyDistributionResponse,
   parseSummaryResponse,
   parseTimeseriesResponse,
   parseUsageEventsResponse,
@@ -12,6 +14,7 @@ import {
   formatCompactNumber,
   formatInteger,
   formatMs,
+  formatOptionalUsd,
   formatPercent,
   formatPercentagePoints,
   formatUsd,
@@ -19,6 +22,7 @@ import {
   formatUtcDateTime,
   formatUtcTime,
   percentChange,
+  usdStringToChartValue,
 } from "@/lib/format";
 
 describe("Range helper, demo workspace detection, formatters, and deltaFor policy", () => {
@@ -111,10 +115,14 @@ describe("Range helper, demo workspace detection, formatters, and deltaFor polic
     expect(formatUsd("0.00090000")).toBe("$0.0009");
     expect(formatUsd("12.50000000")).toBe("$12.50");
     expect(formatUsd("1234.56780000")).toBe("$1,234.57");
+    expect(formatOptionalUsd(null)).toBe("—");
+    expect(formatOptionalUsd("0.00090000")).toBe("$0.0009");
+    expect(usdStringToChartValue("12.50000000")).toBe(12.5);
 
     expect(() => formatUsd("12.5")).toThrow(ApiError);
     expect(() => formatUsd("-1.00000000")).toThrow(ApiError);
     expect(() => formatUsd("not-money")).toThrow(ApiError);
+    expect(() => usdStringToChartValue("12.5")).toThrow(ApiError);
 
     expect(formatUtcTime("2026-12-05T09:05:03Z")).toBe("09:05:03 UTC");
     expect(formatUtcDateTime("2026-12-05T09:05:03Z")).toBe("2026-12-05 09:05:03 UTC");
@@ -308,6 +316,35 @@ describe("Analytics runtime contract validators", () => {
       },
     ]);
     expect(validEvents).toHaveLength(1);
+
+    const validDist = parseLatencyDistributionResponse({
+      unit: "ms",
+      successful_requests: 25,
+      buckets: [
+        { lower_ms: 0, upper_ms: 100, count: 10 },
+        { lower_ms: 100, upper_ms: 250, count: 12 },
+        { lower_ms: 10000, upper_ms: null, count: 3 },
+      ],
+    });
+    expect(validDist.successful_requests).toBe(25);
+    expect(validDist.buckets).toHaveLength(3);
+
+    const validAnomalies = parseCostAnomaliesResponse({
+      parameters: { factor: 3.0, min_cost_usd: "0.01000000", baseline_days: 7 },
+      note: "Costs are estimates at list price",
+      unpriced_requests: 4,
+      anomalies: [
+        {
+          day: "2026-12-03",
+          app_name: "demo-chatbot",
+          cost_usd: "12.50000000",
+          baseline_usd: "2.00000000",
+          ratio: 6.25,
+          requests: 420,
+        },
+      ],
+    });
+    expect(validAnomalies.anomalies[0]?.cost_usd).toBe("12.50000000");
   });
 
   it("rejects malformed payloads with safe contract error and no response leakage", () => {
@@ -355,6 +392,24 @@ describe("Analytics runtime contract validators", () => {
     assertSafeContractError(
       () => parseUsageEventsResponse({ secret_server_blob: "LEAK_ME" }),
       "LEAK_ME",
+    );
+
+    // Invalid latency-distribution unit or negative count
+    assertSafeContractError(
+      () => parseLatencyDistributionResponse({ unit: "sec", successful_requests: 0, buckets: [] }),
+      "sec",
+    );
+
+    // Invalid cost-anomalies money precision
+    assertSafeContractError(
+      () =>
+        parseCostAnomaliesResponse({
+          parameters: { factor: 3, min_cost_usd: "0.01", baseline_days: 7 },
+          note: "Costs are estimates at list price",
+          unpriced_requests: 0,
+          anomalies: [],
+        }),
+      "0.01",
     );
   });
 });

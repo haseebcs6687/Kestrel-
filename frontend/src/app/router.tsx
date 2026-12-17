@@ -9,6 +9,15 @@ import { RegisterPage } from "@/pages/RegisterPage";
 const LazyDashboardPage = lazy(() =>
   import("@/pages/DashboardPage").then((m) => ({ default: m.DashboardPage })),
 );
+const LazyUsagePage = lazy(() =>
+  import("@/pages/UsagePage").then((m) => ({ default: m.UsagePage })),
+);
+const LazyCostsPage = lazy(() =>
+  import("@/pages/CostsPage").then((m) => ({ default: m.CostsPage })),
+);
+const LazyPerformancePage = lazy(() =>
+  import("@/pages/PerformancePage").then((m) => ({ default: m.PerformancePage })),
+);
 const LazyApiKeysPage = lazy(() =>
   import("@/pages/ApiKeysPage").then((m) => ({ default: m.ApiKeysPage })),
 );
@@ -40,6 +49,9 @@ export function buildRoutes(includeDesignSystem: boolean): RouteObject[] {
           element: <AppShell />,
           children: [
             { path: "/dashboard", element: withRouteSuspense(<LazyDashboardPage />) },
+            { path: "/usage", element: withRouteSuspense(<LazyUsagePage />) },
+            { path: "/costs", element: withRouteSuspense(<LazyCostsPage />) },
+            { path: "/performance", element: withRouteSuspense(<LazyPerformancePage />) },
             { path: "/api-keys", element: withRouteSuspense(<LazyApiKeysPage />) },
             { path: "/pricing", element: withRouteSuspense(<LazyPricingPage />) },
           ],

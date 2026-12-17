@@ -36,12 +36,16 @@ describe("AppShell and Sidebar navigation", () => {
     const nav = screen.getByRole("navigation", { name: "Main navigation" });
     const dashboardLink = within(nav).getByRole("link", { name: "Dashboard" });
     expect(dashboardLink).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Usage" })).toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: "Costs" })).toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: "Performance" })).toBeInTheDocument();
 
-    expect(within(nav).queryByText("Usage")).not.toBeInTheDocument();
-    expect(within(nav).queryByText("Costs")).not.toBeInTheDocument();
+    expect(within(nav).queryByText("Alerts")).not.toBeInTheDocument();
+    expect(within(nav).queryByText("Providers")).not.toBeInTheDocument();
     expect(within(nav).queryByText("API Keys")).not.toBeInTheDocument();
     expect(within(nav).queryByText("Users")).not.toBeInTheDocument();
     expect(within(nav).queryByText("Audit Log")).not.toBeInTheDocument();
+    expect(within(nav).queryByText("Settings")).not.toBeInTheDocument();
     expect(screen.getByText("Not signed in")).toBeInTheDocument();
   });
 

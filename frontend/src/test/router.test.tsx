@@ -34,6 +34,11 @@ describe("Router configuration", () => {
     expect(prodPaths).toContain("/login");
     expect(prodPaths).toContain("/register");
     expect(prodPaths).toContain("/dashboard");
+    expect(prodPaths).toContain("/usage");
+    expect(prodPaths).toContain("/costs");
+    expect(prodPaths).toContain("/performance");
+    expect(prodPaths).toContain("/api-keys");
+    expect(prodPaths).toContain("/pricing");
   });
 
   it("renders NotFoundPage when visiting /design-system under non-dev route tree", async () => {

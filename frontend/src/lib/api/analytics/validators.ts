@@ -2,6 +2,7 @@ import {
   MONEY_8_DECIMALS_REGEX,
   asBoolean,
   asFiniteNumber,
+  asIsoDateString,
   asIsoTimestampString,
   asMoneyString,
   asNonNegativeInt,
@@ -18,6 +19,10 @@ import type {
   BreakdownBy,
   BreakdownItem,
   BreakdownResponse,
+  CostAnomaliesResponse,
+  CostAnomalyItem,
+  LatencyBucket,
+  LatencyDistributionResponse,
   SummaryMetrics,
   SummaryResponse,
   TimeseriesInterval,
@@ -178,4 +183,57 @@ export function parseUsageEventsResponse(raw: unknown): UsageEventRead[] {
     throwContractError();
   }
   return raw.map(parseUsageEventItem);
+}
+
+function parseLatencyBucket(raw: unknown): LatencyBucket {
+  const obj = asRecord(raw);
+  const upperRaw = obj.upper_ms;
+  return {
+    lower_ms: asNonNegativeInt(obj.lower_ms),
+    upper_ms: upperRaw === null ? null : asNonNegativeInt(upperRaw),
+    count: asNonNegativeInt(obj.count),
+  };
+}
+
+export function parseLatencyDistributionResponse(raw: unknown): LatencyDistributionResponse {
+  const obj = asRecord(raw);
+  const unit = asString(obj.unit);
+  if (unit !== "ms" || !Array.isArray(obj.buckets)) {
+    throwContractError();
+  }
+  return {
+    unit: "ms",
+    successful_requests: asNonNegativeInt(obj.successful_requests),
+    buckets: obj.buckets.map(parseLatencyBucket),
+  };
+}
+
+function parseCostAnomalyItem(raw: unknown): CostAnomalyItem {
+  const obj = asRecord(raw);
+  return {
+    day: asIsoDateString(obj.day),
+    app_name: asString(obj.app_name),
+    cost_usd: asMoneyString(obj.cost_usd),
+    baseline_usd: asMoneyString(obj.baseline_usd),
+    ratio: asNullableFiniteNumber(obj.ratio),
+    requests: asNonNegativeInt(obj.requests),
+  };
+}
+
+export function parseCostAnomaliesResponse(raw: unknown): CostAnomaliesResponse {
+  const obj = asRecord(raw);
+  const params = asRecord(obj.parameters);
+  if (!Array.isArray(obj.anomalies)) {
+    throwContractError();
+  }
+  return {
+    parameters: {
+      factor: asFiniteNumber(params.factor),
+      min_cost_usd: asMoneyString(params.min_cost_usd),
+      baseline_days: asNonNegativeInt(params.baseline_days),
+    },
+    note: asString(obj.note),
+    unpriced_requests: asNonNegativeInt(obj.unpriced_requests),
+    anomalies: obj.anomalies.map(parseCostAnomalyItem),
+  };
 }

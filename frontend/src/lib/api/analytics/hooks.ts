@@ -3,9 +3,12 @@ import type { Range } from "@/lib/analytics/range";
 import { ApiError } from "@/lib/api/errors";
 import {
   getBreakdown,
+  getCostAnomalies,
+  getLatencyDistribution,
   getSummary,
   getTimeseries,
   getUsageEvents,
+  type GetUsageEventsOptions,
 } from "@/lib/api/analytics/client";
 import type { BreakdownBy, BreakdownSort } from "@/lib/types";
 
@@ -41,8 +44,24 @@ export const analyticsQueryKeys = {
   timeseries: (range: Range) => ["analytics", "timeseries", range] as const,
   breakdown: (range: Range, by: BreakdownBy, sort: BreakdownSort, limit: number) =>
     ["analytics", "breakdown", range, by, sort, limit] as const,
+  latencyDistribution: (range: Range) => ["analytics", "latency-distribution", range] as const,
+  costAnomalies: (range: Range) => ["analytics", "cost-anomalies", range] as const,
   recentEvents: (limit: number, status?: "success" | "error") =>
     ["usage", "events", { limit, status: status ?? "all" }] as const,
+  usageEvents: (options: Omit<GetUsageEventsOptions, "signal">) =>
+    [
+      "usage",
+      "events",
+      "feed",
+      {
+        limit: options.limit ?? 25,
+        offset: options.offset ?? 0,
+        status: options.status ?? "all",
+        provider: options.provider?.trim() || null,
+        model: options.model?.trim() || null,
+        appName: options.appName?.trim() || null,
+      },
+    ] as const,
   hasAnyEvents: () => ["usage", "hasAnyEvents"] as const,
 };
 
@@ -104,5 +123,42 @@ export function useHasAnyEvents(enabled = true) {
     staleTime: HAS_ANY_EVENTS_STALE_TIME_MS,
     refetchOnWindowFocus: true,
     retry: shouldRetryAnalyticsQuery,
+  });
+}
+
+export function useLatencyDistribution(range: Range, enabled = true) {
+  return useQuery({
+    queryKey: analyticsQueryKeys.latencyDistribution(range),
+    queryFn: ({ signal }) => getLatencyDistribution(range, signal),
+    enabled,
+    ...ANALYTICS_QUERY_DEFAULTS,
+  });
+}
+
+export function useCostAnomalies(range: Range, enabled = true) {
+  return useQuery({
+    queryKey: analyticsQueryKeys.costAnomalies(range),
+    queryFn: ({ signal }) => getCostAnomalies(range, signal),
+    enabled,
+    ...ANALYTICS_QUERY_DEFAULTS,
+  });
+}
+
+export function useUsageEvents(
+  options: Omit<GetUsageEventsOptions, "signal"> = {},
+  enabled = true,
+) {
+  const limit = options.limit ?? 25;
+  const offset = options.offset ?? 0;
+  const status = options.status;
+  const provider = options.provider;
+  const model = options.model;
+  const appName = options.appName;
+  return useQuery({
+    queryKey: analyticsQueryKeys.usageEvents({ limit, offset, status, provider, model, appName }),
+    queryFn: ({ signal }) =>
+      getUsageEvents({ limit, offset, status, provider, model, appName, signal }),
+    enabled,
+    ...ANALYTICS_QUERY_DEFAULTS,
   });
 }

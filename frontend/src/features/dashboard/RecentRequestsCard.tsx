@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EventStatusTabs, type EventStatusFilter } from "@/features/dashboard/EventStatusTabs";
 import { getSafeDashboardErrorMessage } from "@/features/dashboard/errors";
-import { formatInteger, formatMs, formatUsd, formatUtcDateTime } from "@/lib/format";
+import { formatInteger, formatMs, formatOptionalUsd, formatUtcDateTime } from "@/lib/format";
 import type { UsageEventRead } from "@/lib/types";
 
 interface RecentRequestsCardProps {
@@ -79,7 +79,7 @@ const recentEventColumns: Array<TableColumn<UsageEventRead>> = [
     key: "cost",
     header: "Cost",
     align: "right",
-    cell: (row) => (row.estimated_cost_usd === null ? "—" : formatUsd(row.estimated_cost_usd)),
+    cell: (row) => formatOptionalUsd(row.estimated_cost_usd),
   },
 ];
 

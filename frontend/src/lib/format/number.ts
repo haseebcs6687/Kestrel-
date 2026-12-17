@@ -102,6 +102,34 @@ export function formatUsd(raw: string): string {
   return `$${usdStandardFormatter.format(numeric)}`;
 }
 
+/** Format an optional 8-decimal USD string, rendering "—" when null. */
+export function formatOptionalUsd(raw: string | null): string {
+  return raw === null ? "—" : formatUsd(raw);
+}
+
+/**
+ * Convert a validated 8-decimal USD string into a numeric value strictly for chart plotting.
+ * Displayed currency values must still come directly from `formatUsd(raw)`.
+ */
+export function usdStringToChartValue(raw: string): number {
+  if (!MONEY_8_DECIMALS_REGEX.test(raw)) {
+    throw new ApiError({
+      status: null,
+      kind: "contract",
+      message: SAFE_CONTRACT_ERROR_MESSAGE,
+    });
+  }
+  const value = Number(raw);
+  if (!Number.isFinite(value)) {
+    throw new ApiError({
+      status: null,
+      kind: "contract",
+      message: SAFE_CONTRACT_ERROR_MESSAGE,
+    });
+  }
+  return value;
+}
+
 /**
  * Format an 8-decimal plain USD string (`^\d+\.\d{8}$`) as a per-1M token rate
  * using pure string grouping (zero floating-point arithmetic), keeping 2..8 decimals.
