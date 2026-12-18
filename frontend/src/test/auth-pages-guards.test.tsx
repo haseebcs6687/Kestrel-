@@ -82,6 +82,13 @@ describe("Route guards, safeNextPath, Login/Register pages, UserMenu, and access
           return jsonResponse({ access_token: "ok_tok", token_type: "bearer", expires_in: 900 });
         }
         if (url.endsWith("/api/v1/auth/me")) return jsonResponse(SAMPLE_ME);
+        if (url.endsWith("/api/v1/alerts/summary")) {
+          return jsonResponse({
+            firing_count: 0,
+            unacknowledged_firing_count: 0,
+            critical_firing_count: 0,
+          });
+        }
         if (url.includes("/api/v1/usage/events")) return jsonResponse([]);
         if (url.includes("/api/v1/analytics/")) return jsonResponse({}, 404);
         throw new Error(`Unexpected ${url}`);
@@ -112,6 +119,15 @@ describe("Route guards, safeNextPath, Login/Register pages, UserMenu, and access
           return jsonResponse({ access_token: "tok", token_type: "bearer", expires_in: 900 });
         }
         if (url.endsWith("/api/v1/auth/me")) return jsonResponse(SAMPLE_ME);
+        if (url.endsWith("/api/v1/alerts/summary")) {
+          return jsonResponse({
+            firing_count: 0,
+            unacknowledged_firing_count: 0,
+            critical_firing_count: 0,
+          });
+        }
+        if (url.includes("/api/v1/usage/events")) return jsonResponse([]);
+        if (url.includes("/api/v1/analytics/")) return jsonResponse({}, 404);
         throw new Error(`Unexpected ${url}`);
       }),
     );
@@ -246,6 +262,13 @@ describe("Route guards, safeNextPath, Login/Register pages, UserMenu, and access
           return jsonResponse({ access_token: "reg_tok", token_type: "bearer", expires_in: 900 });
         }
         if (url.endsWith("/api/v1/auth/me")) return jsonResponse(SAMPLE_ME);
+        if (url.endsWith("/api/v1/alerts/summary")) {
+          return jsonResponse({
+            firing_count: 0,
+            unacknowledged_firing_count: 0,
+            critical_firing_count: 0,
+          });
+        }
         if (url.includes("/api/v1/usage/events")) return jsonResponse([]);
         if (url.includes("/api/v1/analytics/")) return jsonResponse({}, 404);
         return jsonResponse({}, 401);
