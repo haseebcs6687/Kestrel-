@@ -78,7 +78,7 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Providers",
         to: "/providers",
         icon: Server,
-        enabled: false,
+        enabled: true,
       },
       {
         id: "api-keys",

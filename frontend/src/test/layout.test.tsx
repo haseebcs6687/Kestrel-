@@ -39,9 +39,9 @@ describe("AppShell and Sidebar navigation", () => {
     expect(within(nav).getByRole("link", { name: "Usage" })).toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "Costs" })).toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "Performance" })).toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: "Providers" })).toBeInTheDocument();
 
     expect(within(nav).queryByText("Alerts")).not.toBeInTheDocument();
-    expect(within(nav).queryByText("Providers")).not.toBeInTheDocument();
     expect(within(nav).queryByText("API Keys")).not.toBeInTheDocument();
     expect(within(nav).queryByText("Users")).not.toBeInTheDocument();
     expect(within(nav).queryByText("Audit Log")).not.toBeInTheDocument();

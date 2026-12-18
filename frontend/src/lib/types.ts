@@ -297,3 +297,60 @@ export interface ApiKeyRead {
   revoked_at: string | null;
   created_by_user_id: string | null;
 }
+
+/** backend/app/modules/providers/schemas.py -> ProviderTypeLiteral */
+export type ProviderType = "openai_compatible" | "gemini" | "ollama";
+
+/** backend/app/modules/providers/schemas.py -> HealthStatusLiteral */
+export type ProviderCheckStatus = "healthy" | "degraded" | "unhealthy";
+
+/** backend/app/modules/providers/schemas.py -> LatestHealthStatusLiteral */
+export type ProviderHealthStatus = ProviderCheckStatus | "unchecked";
+
+/** backend/app/modules/providers/schemas.py -> ProviderConnectionRead */
+export interface ProviderConnectionRead {
+  id: string;
+  name: string;
+  provider_type: ProviderType;
+  base_url: string | null;
+  default_model: string | null;
+  has_api_key: boolean;
+  is_enabled: boolean;
+  created_by_user_id: string | null;
+  created_at: string;
+  updated_at: string;
+  latest_status: ProviderHealthStatus;
+  last_checked_at: string | null;
+  latest_latency_ms: number | null;
+  latest_error_type: string | null;
+}
+
+/** backend/app/modules/providers/schemas.py -> ProviderHealthCheckRead */
+export interface ProviderHealthCheckRead {
+  id: string;
+  provider_connection_id: string;
+  status: ProviderCheckStatus;
+  latency_ms: number | null;
+  error_type: string | null;
+  checked_at: string;
+}
+
+/** backend/app/modules/providers/schemas.py -> ProviderCreate */
+export interface CreateProviderRequest {
+  name: string;
+  provider_type: ProviderType;
+  base_url?: string | null;
+  default_model?: string | null;
+  api_key?: string | null;
+  is_enabled?: boolean;
+}
+
+/** backend/app/modules/providers/schemas.py -> ProviderUpdate */
+export interface UpdateProviderRequest {
+  name?: string;
+  base_url?: string | null;
+  default_model?: string | null;
+  api_key?: string | null;
+  clear_api_key?: boolean;
+  is_enabled?: boolean;
+}

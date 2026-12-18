@@ -70,6 +70,12 @@ function selectSafeHttpErrorMessage(path: string, status: number): string {
   if (path === "/api/v1/pricing/models" && status === 409) {
     return "A price for this model and effective date already exists.";
   }
+  if (path.startsWith("/api/v1/providers") && status === 409) {
+    return "A provider connection with this name already exists.";
+  }
+  if (path.startsWith("/api/v1/providers") && status === 503) {
+    return "Provider credentials encryption is not configured on the server.";
+  }
   if (status === 401) {
     return "Your session has expired. Please sign in again.";
   }

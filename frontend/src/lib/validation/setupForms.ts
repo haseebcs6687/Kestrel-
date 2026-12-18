@@ -124,24 +124,66 @@ export function extractSafeHttpHostname(raw: string): string | null {
 }
 
 /** Validate a pricing rule `source_url` (`http://` or `https://`, <= 2048 chars, no userinfo). */
-export function validateSourceUrl(raw: string): ValidationResult<string> {
+export function validateSourceUrl(
+  raw: string,
+  fieldLabel = "Source URL",
+): ValidationResult<string> {
   const trimmed = raw.trim();
   if (trimmed.length === 0) {
-    return { ok: false, error: "Source URL is required." };
+    return { ok: false, error: `${fieldLabel} is required.` };
   }
   if (trimmed.length > 2048) {
-    return { ok: false, error: "Source URL must be 2048 characters or fewer." };
+    return { ok: false, error: `${fieldLabel} must be 2048 characters or fewer.` };
   }
   if (hasControlCharacters(trimmed)) {
-    return { ok: false, error: "Source URL must not contain control characters." };
+    return { ok: false, error: `${fieldLabel} must not contain control characters.` };
   }
   if (!parseSafeHttpUrl(trimmed)) {
     return {
       ok: false,
-      error: "Source URL must be a valid http:// or https:// URL without embedded credentials.",
+      error: `${fieldLabel} must be a valid http:// or https:// URL without embedded credentials.`,
     };
   }
   return { ok: true, value: trimmed };
+}
+
+/** Validate a provider connection display name (1..120 characters, no control chars). */
+export function validateProviderConnectionName(raw: string): ValidationResult<string> {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return { ok: false, error: "Provider name is required." };
+  }
+  if (hasControlCharacters(trimmed)) {
+    return { ok: false, error: "Provider name must not contain control characters." };
+  }
+  if (trimmed.length > 120) {
+    return { ok: false, error: "Provider name must be 120 characters or fewer." };
+  }
+  return { ok: true, value: trimmed };
+}
+
+/** Validate provider base URL (`required` for openai_compatible, optional default for gemini/ollama). */
+export function validateProviderBaseUrl(
+  raw: string,
+  required: boolean,
+): ValidationResult<string | null> {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    if (required) {
+      return { ok: false, error: "Base URL is required for OpenAI-compatible providers." };
+    }
+    return { ok: true, value: null };
+  }
+  return validateSourceUrl(trimmed, "Base URL");
+}
+
+/** Validate optional default model identifier (1..128 chars when non-empty). */
+export function validateOptionalModelName(raw: string): ValidationResult<string | null> {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return { ok: true, value: null };
+  }
+  return validateModelName(trimmed);
 }
 
 /** Compute UTC today (`YYYY-MM-DD`) plus optional offset in days. */
