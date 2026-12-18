@@ -116,7 +116,7 @@ Kestrel uses a shared-database, shared-schema multi-tenancy model isolated at th
 
 ---
 
-## 7. Input Validation & Mass-Assignment Protection
+## 8. Input Validation & Mass-Assignment Protection
 
 - **Pydantic Validation & Non-Echoing 422 Errors (ADR-034)**: All request models use Pydantic v2 schemas with `ConfigDict(extra="forbid")`. A global `RequestValidationError` handler returns only `type`, `loc`, and `msg`, omitting `"input"`, `"ctx"`, and `"url"` so rejected prompt text or short passwords are never echoed back.
 - **Mass Assignment Defense**: In `RegisterRequest` and user management schemas, attempting to submit unauthorized fields (`role`, `is_active`, `workspace_id`) triggers an immediate HTTP 422 error.
@@ -124,7 +124,7 @@ Kestrel uses a shared-database, shared-schema multi-tenancy model isolated at th
 
 ---
 
-## 8. Secret Hygiene & Defense-in-Depth
+## 9. Secret Hygiene & Defense-in-Depth
 
 - **Pydantic `SecretStr`**: Sensitive settings (`postgres_password`, `jwt_secret_key`) use `SecretStr`, which masks output in logs, exceptions, and `repr()`.
 - **Secret Scanning Quality Gate (ADR-029)**: Every commit and push requires automated regex and literal scans via `python scripts/secret_scan.py` for database passwords, JWT secrets, forbidden `.env*` files, private keys, and provider API key prefixes (`sk-`, `AIza`, `gsk_`). In CI, this is backed up by `gitleaks/gitleaks-action@v3`.
@@ -146,7 +146,7 @@ Kestrel uses a shared-database, shared-schema multi-tenancy model isolated at th
 
 ---
 
-## 9. Known Security Gaps & Planned Roadmap
+## 10. Known Security Gaps & Planned Roadmap
 
 | Area | Current Status | Planned Mitigation | Milestone |
 |---|---|---|---|
@@ -174,10 +174,24 @@ Kestrel uses a shared-database, shared-schema multi-tenancy model isolated at th
 | **Cross-Tab Logout Sync** | Known gap; signing out in one tab clears cookie immediately, other open tabs discover expiry on next API refresh | BroadcastChannel or storage-event logout notification | Future Milestone |
 | **Login Rate Limiting** | Known gap; no per-IP/account throttling on `/api/v1/auth/login` | Sliding-window rate limit + Nginx `limit_req` | Milestone 15 / Deploy |
 | **Cross-Tab Refresh Race** | Mitigated via Web Locks (`navigator.locks`); fallback browsers without Web Locks retain small race risk | Web Locks active cleanly; short server rotation grace window optional later improvement | Milestone 10b / Future |
-| **Password Reset / Change UI** | Backend `/change-password` exists (M7); frontend UI not yet implemented | Add account security settings / forgot-password flow | Milestone 15 / Future |
+| **Password Reset / Change UI** | **Resolved** (Milestone 15) | Self-service `/settings` password change & admin `/users` reset (inputs cleared immediately) | Milestone 15 |
 | **Secret Scanning** | **Resolved** (Milestone 6) | In-repo `scripts/secret_scan.py` pre-push gate + Gitleaks action in CI (ADR-029) | Milestone 6 |
-| **Dependency Vulnerability Scanning** | **Resolved (Advisory in CI)** (Milestone 6) | `uv export` + `uvx pip-audit` advisory job in GitHub Actions CI + `npm audit --omit=dev` (ADR-029) | Milestone 6 / 10a |
+| **Dependency Vulnerability Scanning** | **Resolved (Advisory in CI)** (Milestone 6, 17) | `uv export` + `uvx pip-audit` advisory job in GitHub Actions CI + read-only `npm audit --audit-level=high` (`0` vulnerabilities at M17) | Milestone 6 / 17 |
+| **Prometheus Metrics & Observability** | **Resolved** (Milestone 16) | Low-cardinality `KESTREL_REGISTRY`, normalized route templates, optional `METRICS_AUTH_TOKEN` bearer gate (ADR-053) | Milestone 16 |
+| **Playwright E2E Auth & RBAC Flows** | **Resolved** (Milestone 17) | Single-worker live Playwright suite covering register, reload cookie refresh, logout, one-time key reveal, pricing, and zero console/5xx navigation smoke | Milestone 17 |
 | **CORS** | Restrictive default (single origin via Vite `/api` proxy in dev, Nginx in prod) | Same-origin architecture removes cross-origin exposure (ADR-026) | Milestone 10a / 15 |
 | **CI Action Pinning** | Planned | Pin third-party GitHub Actions to full immutable commit SHAs | Future Milestone |
 | **Automated Dependency Updates** | Planned | Dependabot or Renovate for automated pull requests on vulnerable dependencies | Future Milestone |
 | **Self-Service Password Reset via Email**| Not yet implemented | Time-limited signed reset tokens dispatched via email service | Future Milestone |
+
+---
+
+## 11. Threat Model & Security Review Checklist (Milestone 17)
+
+| Threat Domain | Control / Invariant | Verification Status |
+|---|---|---|
+| **Multi-Tenant Isolation** | `workspace_id` is derived strictly from the validated JWT or `X-API-Key` database record (never client headers/params); `WorkspaceScopedRepository` filters all reads/mutations by tenant and returns `404` for cross-tenant IDs (no cross-tenant existence oracle). | Verified in backend isolation suites (`test_tenancy.py`, `test_api_keys_ingest.py`, `test_providers.py`, `test_alerts.py`). |
+| **Auth & Session Hardening** | Passwords hashed with Argon2id; short-lived HS256 JWTs stored strictly in JS memory (`tokenStore.ts`, never `localStorage`); rotating opaque `HttpOnly`, `SameSite=Strict`, `Path=/api/v1/auth` refresh cookies with family reuse detection; `X-Kestrel-Client: web` CSRF defense header required on `/refresh` and `/logout`. | Verified in backend (`test_auth_api.py`, `test_sessions.py`), Vitest auth suite, and Playwright E2E reload/logout flow. |
+| **Secrets & Privacy** | Prompts/responses rejected at ingest (`extra="forbid"`) and stripped from 422 validation echoes (`ADR-034`); `kst_*` ingest keys persisted only as SHA-256 hex digests and shown once (`Cache-Control: no-store`); upstream `provider_connections` API keys encrypted at rest with Fernet (`PROVIDER_CREDENTIALS_KEY`, fail-closed) and masked to `has_api_key: bool`; frontend key/password dialogs clear inputs on close/submit. | Verified in `test_ingest_api.py`, `test_providers.py`, `secret_scan.py`, Gitleaks, Vitest & Playwright `/api-keys` flow. |
+| **Observability Hygiene** | Unversioned `GET /metrics` exposes strictly bounded operational counters/histograms (`KESTREL_REGISTRY`) using recursive normalized FastAPI route templates and unmatched URL collapse (`"unmatched"`), forbidding PII, tenant UUIDs, secrets, and prompt text; optional constant-time `METRICS_AUTH_TOKEN` bearer gate protects production scraping. | Verified in `test_metrics.py` (`401`/`403`/`200` + PII/UUID absence checks). |
+| **Dependency & Supply-Chain Audit** | Read-only `npm audit --audit-level=high` (`frontend/`), `pip-audit` (CI advisory), `scripts/secret_scan.py`, and local Gitleaks run against workspace history. | Checked at M17 (`npm audit --audit-level=high`: `0` vulnerabilities). |

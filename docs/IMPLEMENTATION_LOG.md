@@ -1,5 +1,18 @@
 # Implementation Log — Kestrel AI Control Center
 
+## 2026-12-18 — Milestone 17: Playwright E2E Suite & Security Review
+
+### Objectives
+- Part 1 — Playwright E2E Suite (`frontend/e2e/`, `frontend/playwright.config.ts`, `frontend/` tooling):
+  - Installed `@playwright/test` (`^1.66.1`) and Chromium (`161.0.8219.4`); isolated Playwright execution cleanly from `npm test -- --run` (Vitest excludes `e2e/**`) under `npm run test:e2e` with `tsconfig.node.json`, `eslint.config.js`, and `.gitignore` coverage.
+  - Added `frontend/playwright.config.ts` (single-worker sequential mode, no embedded web server) and `frontend/e2e/kestrel.spec.ts` covering: (1) workspace registration -> auto-login -> hard reload refresh-cookie persistence -> sign-out, (2) admin one-time API key creation/reveal/dismiss on `/api-keys` + model price creation on `/pricing`, and (3) authenticated navigation smoke across `/usage`, `/costs`, `/performance`, `/providers`, `/alerts`, `/users`, `/audit`, and `/settings` with zero unexpected runtime/console/5xx errors plus desktop (`1280x800`) and mobile (`390x844`) dark-mode captures to `$env:TEMP\evidence\screenshots\`.
+  - Executed `npm run test:e2e` against detached backend (`python.exe -m uvicorn`) backed by disposable PostgreSQL DB `kestrel_e2e` and detached Vite (`node.exe vite.js`), achieving `3 passed`; stopped both recorded PIDs cleanly, confirmed ports `8000` and `5173` closed, and dropped `kestrel_e2e`.
+- Part 2 & Part 3 — Security Review & Documentation (`docs/SECURITY.md`, `docs/`):
+  - Added Section 11 (`Threat Model & Security Review Checklist (Milestone 17)`) to `docs/SECURITY.md` covering multi-tenant isolation, auth & session hardening, secrets & privacy, observability hygiene, and dependency audits; fixed duplicate Section 7 numbering and refreshed stale table statuses (`/change-password` M15, `/metrics` M16, E2E & `npm audit` M17).
+  - Ran read-only `npm audit --audit-level=high` (`0` vulnerabilities) and updated `PROJECT_STATUS.md`, `ROADMAP.md`, `TODO.md`, `PROJECT_CONTEXT.md`, and `IMPLEMENTATION_LOG.md`.
+
+---
+
 ## 2026-12-18 — Milestone 16: Prometheus Metrics & Monitoring Stack
 
 ### Objectives
