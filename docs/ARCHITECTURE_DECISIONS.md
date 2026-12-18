@@ -539,3 +539,18 @@
 - **Consequences**:
   - Active alert tables remain bounded to at most one firing incident per rule scope while preserving full historical resolved incidents and re-fire auditability.
   - Administrators can evaluate rules synchronously via `POST /api/v1/alerts/evaluate` or rely on background polling identically.
+
+---
+
+## ADR-053: Low-Cardinality Prometheus Metrics (`/metrics`) and Optional Compose Monitoring Profile
+
+- **Status**: Accepted (2026-12-18)
+- **Context**: Operational visibility requires live request rates, error ratios, latency percentiles, ingest throughput, provider health probe results, and alert transition counts without exploding time-series cardinality or exposing workspace tenant IDs, emails, API keys, or prompt data. Local default Docker Compose startup must remain fast and minimal (`postgres` only).
+- **Decision**:
+  1. Instrument FastAPI middleware (`RequestIdAndLoggingMiddleware`), ingest (`ingest_event`), provider probing (`execute_provider_probe_for_connection`), and alert evaluation (`evaluate_workspace_alerts`) using an isolated `prometheus_client.CollectorRegistry` (`KESTREL_REGISTRY` in `app.core.metrics`) exposed at unversioned `GET /metrics`.
+  2. Enforce strict label cardinality & privacy bounds: resolve HTTP route templates recursively across FastAPI `_IncludedRouter` prefixes (`path_template` such as `/api/v1/users/{user_id}`), collapse arbitrary unknown paths to `"unmatched"`, clamp HTTP methods to standard REST verbs, and never place user IDs, workspace IDs, emails, tokens, or prompts in metric labels.
+  3. Support optional constant-time bearer authentication (`METRICS_AUTH_TOKEN`, `hmac.compare_digest`) disabled by default in dev and configurable in production.
+  4. Place Prometheus (`infra/monitoring/prometheus.yml`) and Grafana (`infra/monitoring/grafana/` datasource + `kestrel-ops.json` provisioning) behind an optional Docker Compose `monitoring` profile (`docker compose --profile monitoring up -d`) bound to `127.0.0.1` (`9090` / `3001`).
+- **Consequences**:
+  - Default `docker compose up -d` starts only PostgreSQL, keeping dev setup lightweight, while one flag brings up pre-provisioned Prometheus + Grafana dashboards.
+  - Time-series cardinality stays bounded against URL-fuzzing scanners, and `/metrics` remains privacy-safe by construction.

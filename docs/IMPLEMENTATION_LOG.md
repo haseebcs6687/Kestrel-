@@ -1,5 +1,17 @@
 # Implementation Log — Kestrel AI Control Center
 
+## 2026-12-18 — Milestone 16: Prometheus Metrics & Monitoring Stack
+
+### Objectives
+- Part 1 — Backend Prometheus Metrics (`backend/`):
+  - Added `prometheus-client` (`0.27.0`) to `backend/pyproject.toml` and `uv.lock`; created low-cardinality `KESTREL_REGISTRY` in `app/core/metrics.py` tracking `kestrel_http_requests_total`, `kestrel_http_request_duration_seconds`, `kestrel_ingest_events_total`, `kestrel_provider_health_checks_total`, and `kestrel_alerts_evaluated_total` without PII, tenant IDs, secrets, or prompt/response text.
+  - Updated `RequestIdAndLoggingMiddleware` (`middleware.py`) to recursively resolve FastAPI `_IncludedRouter`-prefixed route templates (`_collect_route_templates`, collapsing arbitrary unmatched URLs to `"unmatched"`), added optional `METRICS_AUTH_TOKEN` bearer authentication (`Settings` + `.env.example` + constant-time `hmac.compare_digest`), and exposed unversioned `GET /metrics` in `platform/router.py`.
+- Part 2 & Part 3 — Monitoring Stack, Tests & Documentation (`infra/monitoring/`, `compose.yaml`, `backend/tests/`, `docs/`):
+  - Created `infra/monitoring/prometheus.yml`, `infra/monitoring/grafana/provisioning/{datasources/prometheus.yml,dashboards/dashboards.yml}`, and `infra/monitoring/grafana/dashboards/kestrel-ops.json` covering HTTP request/error rate, p50/p95/p99 latency, ingest throughput by provider/status, and provider/alert health; added optional `monitoring` profile services (`prometheus`, `grafana`) to `compose.yaml` (validated cleanly with `docker compose config --quiet`).
+  - Added `tests/test_metrics.py` (3 tests -> `253` total backend PostgreSQL tests) verifying Prometheus exposition format, normalized templates, ingest/provider/alert counters, bearer enforcement (`401`/`403`/`200`), zero PII/UUID leakage, and valid Grafana JSON; updated `PROJECT_STATUS.md`, `ROADMAP.md`, `TODO.md`, `PROJECT_CONTEXT.md`, `IMPLEMENTATION_LOG.md`, and `ARCHITECTURE_DECISIONS.md` (`ADR-053`).
+
+---
+
 ## 2026-12-18 — Milestone 15: Admin & Settings Pages (`/users`, `/audit`, `/settings`)
 
 ### Objectives

@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
+from app.core.metrics import record_provider_health_check
 from app.modules.audit import service as audit_service
 from app.modules.auth.models import User
 from app.modules.providers.adapters import (
@@ -358,6 +359,7 @@ def execute_provider_probe_for_connection(
     )
     db.commit()
     db.refresh(check)
+    record_provider_health_check(provider_type=conn.provider_type, status=check.status)
     return check
 
 

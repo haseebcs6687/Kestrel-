@@ -7,6 +7,7 @@ from typing import cast
 import structlog
 from sqlalchemy.orm import Session
 
+from app.core.metrics import record_alert_evaluation
 from app.modules.alerts.evaluator import (
     build_dedupe_key,
     compare_threshold,
@@ -292,6 +293,7 @@ def evaluate_workspace_alerts(
             )
         else:
             noop += 1
+        record_alert_evaluation(result=transition)
 
     if record_audit and actor_user is not None:
         audit_service.record(

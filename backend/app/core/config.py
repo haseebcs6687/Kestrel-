@@ -42,6 +42,7 @@ class Settings(BaseSettings):
 
     jwt_secret_key: SecretStr
     provider_credentials_key: SecretStr | None = None
+    metrics_auth_token: SecretStr | None = None
     access_token_minutes: int = Field(default=15, ge=1, le=60)
     registration_enabled: bool = True
     refresh_token_days: int = Field(default=7, ge=1, le=30)
@@ -50,10 +51,10 @@ class Settings(BaseSettings):
     health_check_timeout_seconds: float = Field(default=5.0, ge=0.5, le=30.0)
     alert_evaluation_interval_seconds: int = Field(default=60, ge=5, le=86400)
 
-    @field_validator("provider_credentials_key", mode="before")
+    @field_validator("provider_credentials_key", "metrics_auth_token", mode="before")
     @classmethod
     def empty_credentials_key_to_none(cls, v: object) -> object:
-        """Normalize empty PROVIDER_CREDENTIALS_KEY strings to None so missing key fails closed."""
+        """Normalize empty optional secret strings to None."""
         if isinstance(v, str) and not v.strip():
             return None
         return v

@@ -8,6 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from app.core.metrics import record_ingest_event
 from app.modules.ingest.schemas import IngestEventRequest
 from app.modules.pricing.cost import PriceSnapshot, compute_cost_usd
 from app.modules.pricing.repository import PricingRepository
@@ -88,4 +89,8 @@ def ingest_event(
     stmt = build_ingest_insert_statement(workspace_id=workspace_id, payload=payload, price=price)
     inserted_id = db.scalar(stmt)
     db.commit()
+    record_ingest_event(
+        status=payload.status if inserted_id is not None else "duplicate",
+        provider=payload.provider,
+    )
     return inserted_id

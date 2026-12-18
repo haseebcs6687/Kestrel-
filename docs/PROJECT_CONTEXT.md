@@ -25,9 +25,10 @@
   - Milestone 13: Provider connections & health monitoring (`provider_connections`, `provider_health_checks`, migration `0006`), fail-closed Fernet encryption (`PROVIDER_CREDENTIALS_KEY`, `ADR-051`), `openai_compatible`/`gemini`/`ollama` probes, `/api/v1/providers*`, decoupled `app.worker` APScheduler process, lazy `/providers` UI, 245 backend tests, and 73 Vitest tests (Tag: `m13-providers-health`).
   - Milestone 14: Alert rules & deduplicated incident lifecycle (`alert_rules`, `alerts`, migration `0007`, partial unique `WHERE status = 'firing'`, `ADR-052`), periodic `app.worker` `alert_evaluation_cycle`, `/api/v1/alerts*` CRUD/evaluate/acknowledge/summary API, lazy `/alerts` UI + topbar `NotificationBell`, 250 backend tests, and 76 Vitest tests (Tag: `m14-alerts`).
   - Milestone 15: Admin & settings pages (lazy `/users`, `/audit`, `/settings`, zero-probe admin gating on `/users` & `/audit`, password input clearing on user create/reset & `/change-password`, server + client audit filtering & XSS-safe JSON rendering, sidebar RBAC nav, and 80 Vitest tests) (Tag: `m15-admin-pages`).
-- **Current Milestone**: Milestone 15 complete (Milestone 9c author RAG instrumentation remains ON HOLD pending RAG app path).
+  - Milestone 16: Prometheus operational metrics & Compose monitoring profile (`prometheus-client`, low-cardinality `KESTREL_REGISTRY` & unversioned `GET /metrics` with optional `METRICS_AUTH_TOKEN`, recursive route template normalization, `ADR-053`, `infra/monitoring/` Prometheus + Grafana provisioning, optional `monitoring` Compose profile, and 253 backend tests) (Tag: `m16-monitoring`).
+- **Current Milestone**: Milestone 16 complete (Milestone 9c author RAG instrumentation remains ON HOLD pending RAG app path).
 - **Known Bugs**: None.
-- **Next Action**: Milestone 16 (Rate limiting & edge hardening / production packaging) — or Milestone 9c once RAG app path/provider details are supplied.
+- **Next Action**: Milestone 17 (Rate limiting & edge hardening / production packaging) — or Milestone 9c once RAG app path/provider details are supplied.
 
 ## Development Workflow
 - **Direct-to-Main**: Development proceeds directly on branch `main` using Conventional Commits. No feature branch overhead or pull request delays for solo implementation.
