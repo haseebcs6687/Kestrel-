@@ -41,10 +41,21 @@ class Settings(BaseSettings):
     postgres_port: int = 5432
 
     jwt_secret_key: SecretStr
+    provider_credentials_key: SecretStr | None = None
     access_token_minutes: int = Field(default=15, ge=1, le=60)
     registration_enabled: bool = True
     refresh_token_days: int = Field(default=7, ge=1, le=30)
     cookie_secure: bool | None = None
+    health_check_interval_seconds: int = Field(default=60, ge=5, le=86400)
+    health_check_timeout_seconds: float = Field(default=5.0, ge=0.5, le=30.0)
+
+    @field_validator("provider_credentials_key", mode="before")
+    @classmethod
+    def empty_credentials_key_to_none(cls, v: object) -> object:
+        """Normalize empty PROVIDER_CREDENTIALS_KEY strings to None so missing key fails closed."""
+        if isinstance(v, str) and not v.strip():
+            return None
+        return v
 
     @property
     def is_cookie_secure(self) -> bool:

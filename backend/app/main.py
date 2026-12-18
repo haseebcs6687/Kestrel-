@@ -26,6 +26,9 @@ from app.modules.ingest.router import router as ingest_router
 from app.modules.platform.router import router as platform_router
 from app.modules.pricing.router import router as pricing_router
 from app.modules.pricing.service import DuplicatePriceError
+from app.modules.providers.crypto import ProviderCredentialsKeyError
+from app.modules.providers.router import router as providers_router
+from app.modules.providers.service import DuplicateProviderError, ProviderNotFoundError
 from app.modules.usage.router import router as usage_router
 from app.modules.users.router import router as users_router
 from app.modules.users.service import LastAdminError, UserNotFound
@@ -163,6 +166,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             content={"detail": "Analytics query timed out"},
         )
 
+    @app.exception_handler(ProviderNotFoundError)
+    def provider_not_found_handler(request: Request, exc: ProviderNotFoundError) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_404_NOT_FOUND,
+            content={"detail": "Provider connection not found"},
+        )
+
+    @app.exception_handler(DuplicateProviderError)
+    def duplicate_provider_handler(request: Request, exc: DuplicateProviderError) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content={"detail": "A provider connection with this name already exists"},
+        )
+
+    @app.exception_handler(ProviderCredentialsKeyError)
+    def provider_credentials_key_handler(
+        request: Request, exc: ProviderCredentialsKeyError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"detail": "Provider credentials encryption key is not configured"},
+        )
+
     app.add_middleware(RequestIdAndLoggingMiddleware)
 
     # Unversioned infrastructure probes (ADR-014)
@@ -175,6 +201,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ingest_router, prefix="/api/v1")
     app.include_router(usage_router, prefix="/api/v1")
     app.include_router(pricing_router, prefix="/api/v1")
+    app.include_router(providers_router, prefix="/api/v1")
     app.include_router(analytics_router, prefix="/api/v1")
     app.include_router(audit_router, prefix="/api/v1")
 

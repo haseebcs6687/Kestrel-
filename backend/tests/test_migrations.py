@@ -330,3 +330,71 @@ def test_migration_0005_upgrade_downgrade_and_constraints(throwaway_db: Engine) 
     # 3. Re-upgrade to head and verify zero drift
     command.upgrade(alembic_cfg, "head")
     command.check(alembic_cfg)
+
+
+def test_migration_0006_upgrade_downgrade_and_constraints(throwaway_db: Engine) -> None:
+    """Verify migration 0006 creates provider_connections and provider_health_checks cleanly."""
+    alembic_ini_path = REPO_ROOT / "backend" / "alembic.ini"
+    alembic_cfg = Config(str(alembic_ini_path))
+    alembic_cfg.set_main_option("script_location", str(REPO_ROOT / "backend" / "migrations"))
+    alembic_cfg.attributes["sqlalchemy_url"] = throwaway_db.url
+
+    command.upgrade(alembic_cfg, "head")
+    inspector = inspect(throwaway_db)
+    tables = inspector.get_table_names()
+    assert "provider_connections" in tables
+    assert "provider_health_checks" in tables
+
+    conn_cols = {col["name"] for col in inspector.get_columns("provider_connections")}
+    assert conn_cols == {
+        "id",
+        "workspace_id",
+        "name",
+        "provider_type",
+        "base_url",
+        "default_model",
+        "encrypted_api_key",
+        "is_enabled",
+        "created_by_user_id",
+        "created_at",
+        "updated_at",
+    }
+
+    health_cols = {col["name"] for col in inspector.get_columns("provider_health_checks")}
+    assert health_cols == {
+        "id",
+        "workspace_id",
+        "provider_connection_id",
+        "status",
+        "latency_ms",
+        "error_type",
+        "checked_at",
+    }
+
+    conn_uniques = [u["name"] for u in inspector.get_unique_constraints("provider_connections")]
+    assert "uq_provider_connections_workspace_name" in conn_uniques
+
+    conn_checks = {c["name"] for c in inspector.get_check_constraints("provider_connections")}
+    assert "ck_provider_connections_provider_type_valid" in conn_checks
+    assert "ck_provider_connections_base_url_max_length" in conn_checks
+
+    health_checks = {c["name"] for c in inspector.get_check_constraints("provider_health_checks")}
+    assert "ck_provider_health_checks_status_valid" in health_checks
+    assert "ck_provider_health_checks_latency_ms_non_negative" in health_checks
+
+    conn_indexes = {idx["name"] for idx in inspector.get_indexes("provider_connections")}
+    assert "ix_provider_connections_workspace_enabled" in conn_indexes
+
+    health_indexes = {idx["name"] for idx in inspector.get_indexes("provider_health_checks")}
+    assert "ix_provider_health_checks_connection_checked_at" in health_indexes
+    assert "ix_provider_health_checks_workspace_checked_at" in health_indexes
+
+    command.downgrade(alembic_cfg, "0005")
+    inspector_0005 = inspect(throwaway_db)
+    tables_0005 = inspector_0005.get_table_names()
+    assert "provider_connections" not in tables_0005
+    assert "provider_health_checks" not in tables_0005
+    assert "model_prices" in tables_0005
+
+    command.upgrade(alembic_cfg, "head")
+    command.check(alembic_cfg)

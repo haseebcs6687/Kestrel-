@@ -49,6 +49,26 @@ def test_settings_secret_masking() -> None:
     assert raw_jwt not in repr(settings.jwt_secret_key)
     assert raw_jwt not in str(settings.jwt_secret_key)
 
+    raw_fernet = "test_fernet_placeholder_masked_secret_value"
+    settings_with_prov = Settings(
+        postgres_user="test_user",
+        postgres_password=SecretStr(raw_secret),
+        postgres_db="test_db",
+        jwt_secret_key=SecretStr(raw_jwt),
+        provider_credentials_key=SecretStr(raw_fernet),
+    )
+    assert raw_fernet not in repr(settings_with_prov)
+    assert raw_fernet not in str(settings_with_prov)
+
+    settings_blank_prov = Settings(
+        postgres_user="test_user",
+        postgres_password=SecretStr(raw_secret),
+        postgres_db="test_db",
+        jwt_secret_key=SecretStr(raw_jwt),
+        provider_credentials_key="",  # type: ignore[arg-type]
+    )
+    assert settings_blank_prov.provider_credentials_key is None
+
 
 def test_jwt_secret_validation_rejects_weak_keys() -> None:
     """Verify JWT_SECRET_KEY fails fast when too short or using change_me prefix."""
