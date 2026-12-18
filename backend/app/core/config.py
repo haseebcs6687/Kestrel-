@@ -48,6 +48,7 @@ class Settings(BaseSettings):
     cookie_secure: bool | None = None
     health_check_interval_seconds: int = Field(default=60, ge=5, le=86400)
     health_check_timeout_seconds: float = Field(default=5.0, ge=0.5, le=30.0)
+    alert_evaluation_interval_seconds: int = Field(default=60, ge=5, le=86400)
 
     @field_validator("provider_credentials_key", mode="before")
     @classmethod

@@ -211,33 +211,40 @@ Operational alert thresholds and evaluation configuration.
 - `id`: `UUID PRIMARY KEY DEFAULT gen_random_uuid()`
 - `workspace_id`: `UUID NOT NULL REFERENCES workspaces(id) ON DELETE RESTRICT`
 - `name`: `VARCHAR(120) NOT NULL`
-- `rule_type`: `VARCHAR(32) NOT NULL CHECK (rule_type IN ('provider_down', 'error_rate', 'latency', 'spend'))`
-- `threshold`: `NUMERIC(18, 4) NOT NULL`
+- `metric`: `VARCHAR(32) NOT NULL CHECK (metric IN ('error_rate', 'latency_p95_ms', 'cost_usd_daily', 'provider_unhealthy'))`
+- `comparator`: `VARCHAR(8) NOT NULL CHECK (comparator IN ('gt', 'gte', 'eq'))`
+- `threshold`: `NUMERIC(18, 8) NOT NULL CHECK (threshold >= 0)`
 - `window_minutes`: `INT NOT NULL CHECK (window_minutes > 0)`
 - `scope_provider`: `VARCHAR(64) NULL`
-- `scope_app`: `VARCHAR(120) NULL`
+- `scope_model`: `VARCHAR(128) NULL`
 - `severity`: `VARCHAR(16) NOT NULL CHECK (severity IN ('info', 'warning', 'critical'))`
 - `is_enabled`: `BOOLEAN NOT NULL DEFAULT true`
+- `created_by_user_id`: `UUID NULL REFERENCES users(id) ON DELETE SET NULL`
 - `created_at`: `TIMESTAMPTZ NOT NULL DEFAULT now()`
 - `updated_at`: `TIMESTAMPTZ NOT NULL DEFAULT now()`
-- **Status**: Planned
+- **Indexes**:
+  - `ix_alert_rules_workspace_enabled` on `(workspace_id, is_enabled)`
+- **Status**: Implemented (`0007`)
 
 ### 10. `alerts`
-Alert incident state records and deduplication lifecycle.
+Alert incident state records, deduplication lifecycle, and acknowledgements (ADR-052).
 - `id`: `UUID PRIMARY KEY DEFAULT gen_random_uuid()`
 - `workspace_id`: `UUID NOT NULL REFERENCES workspaces(id) ON DELETE RESTRICT`
 - `rule_id`: `UUID NOT NULL REFERENCES alert_rules(id) ON DELETE CASCADE`
-- `fingerprint`: `VARCHAR(255) NOT NULL`
+- `dedupe_key`: `VARCHAR(255) NOT NULL`
 - `status`: `VARCHAR(16) NOT NULL CHECK (status IN ('firing', 'resolved'))`
-- `started_at`: `TIMESTAMPTZ NOT NULL`
-- `last_evaluated_at`: `TIMESTAMPTZ NOT NULL`
+- `severity`: `VARCHAR(16) NOT NULL CHECK (severity IN ('info', 'warning', 'critical'))`
+- `summary`: `VARCHAR(500) NOT NULL`
+- `observed_value`: `NUMERIC(18, 8) NULL`
+- `fired_at`: `TIMESTAMPTZ NOT NULL DEFAULT now()`
 - `resolved_at`: `TIMESTAMPTZ NULL`
-- `observed_value`: `NUMERIC NULL`
-- `details`: `JSONB NOT NULL DEFAULT '{}'`
+- `acknowledged_at`: `TIMESTAMPTZ NULL`
+- `acknowledged_by_user_id`: `UUID NULL REFERENCES users(id) ON DELETE SET NULL`
 - **Indexes**:
-  - `(workspace_id, started_at DESC)`
-  - Partial Unique: `UNIQUE (rule_id, fingerprint) WHERE status = 'firing'` (database dedupe)
-- **Status**: Planned
+  - `uq_alerts_workspace_dedupe_firing`: Partial Unique `UNIQUE (workspace_id, dedupe_key) WHERE status = 'firing'` (database dedupe)
+  - `ix_alerts_workspace_fired_at` on `(workspace_id, fired_at DESC)`
+  - `ix_alerts_rule_id_status` on `(rule_id, status)`
+- **Status**: Implemented (`0007`)
 
 ### 11. `audit_logs`
 Immutable administrative and security audit trail (ADR-025, ADR-027).

@@ -398,3 +398,80 @@ def test_migration_0006_upgrade_downgrade_and_constraints(throwaway_db: Engine) 
 
     command.upgrade(alembic_cfg, "head")
     command.check(alembic_cfg)
+
+
+def test_migration_0007_upgrade_downgrade_and_constraints(throwaway_db: Engine) -> None:
+    """Verify migration 0007 creates alert_rules and alerts cleanly."""
+    alembic_ini_path = REPO_ROOT / "backend" / "alembic.ini"
+    alembic_cfg = Config(str(alembic_ini_path))
+    alembic_cfg.set_main_option("script_location", str(REPO_ROOT / "backend" / "migrations"))
+    alembic_cfg.attributes["sqlalchemy_url"] = throwaway_db.url
+
+    command.upgrade(alembic_cfg, "head")
+    inspector = inspect(throwaway_db)
+    tables = inspector.get_table_names()
+    assert "alert_rules" in tables
+    assert "alerts" in tables
+
+    rule_cols = {col["name"] for col in inspector.get_columns("alert_rules")}
+    assert rule_cols == {
+        "id",
+        "workspace_id",
+        "name",
+        "metric",
+        "comparator",
+        "threshold",
+        "window_minutes",
+        "scope_provider",
+        "scope_model",
+        "severity",
+        "is_enabled",
+        "created_by_user_id",
+        "created_at",
+        "updated_at",
+    }
+
+    alert_cols = {col["name"] for col in inspector.get_columns("alerts")}
+    assert alert_cols == {
+        "id",
+        "workspace_id",
+        "rule_id",
+        "dedupe_key",
+        "status",
+        "severity",
+        "summary",
+        "observed_value",
+        "fired_at",
+        "resolved_at",
+        "acknowledged_at",
+        "acknowledged_by_user_id",
+    }
+
+    rule_checks = {c["name"] for c in inspector.get_check_constraints("alert_rules")}
+    assert "ck_alert_rules_metric_valid" in rule_checks
+    assert "ck_alert_rules_comparator_valid" in rule_checks
+    assert "ck_alert_rules_threshold_non_negative" in rule_checks
+    assert "ck_alert_rules_window_minutes_positive" in rule_checks
+    assert "ck_alert_rules_severity_valid" in rule_checks
+
+    alert_checks = {c["name"] for c in inspector.get_check_constraints("alerts")}
+    assert "ck_alerts_status_valid" in alert_checks
+    assert "ck_alerts_severity_valid" in alert_checks
+
+    rule_indexes = {idx["name"] for idx in inspector.get_indexes("alert_rules")}
+    assert "ix_alert_rules_workspace_enabled" in rule_indexes
+
+    alert_indexes = {idx["name"] for idx in inspector.get_indexes("alerts")}
+    assert "uq_alerts_workspace_dedupe_firing" in alert_indexes
+    assert "ix_alerts_workspace_fired_at" in alert_indexes
+    assert "ix_alerts_rule_id_status" in alert_indexes
+
+    command.downgrade(alembic_cfg, "0006")
+    inspector_0006 = inspect(throwaway_db)
+    tables_0006 = inspector_0006.get_table_names()
+    assert "alert_rules" not in tables_0006
+    assert "alerts" not in tables_0006
+    assert "provider_connections" in tables_0006
+
+    command.upgrade(alembic_cfg, "head")
+    command.check(alembic_cfg)

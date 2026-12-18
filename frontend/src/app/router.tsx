@@ -18,6 +18,9 @@ const LazyCostsPage = lazy(() =>
 const LazyPerformancePage = lazy(() =>
   import("@/pages/PerformancePage").then((m) => ({ default: m.PerformancePage })),
 );
+const LazyAlertsPage = lazy(() =>
+  import("@/pages/AlertsPage").then((m) => ({ default: m.AlertsPage })),
+);
 const LazyProvidersPage = lazy(() =>
   import("@/pages/ProvidersPage").then((m) => ({ default: m.ProvidersPage })),
 );
@@ -55,6 +58,7 @@ export function buildRoutes(includeDesignSystem: boolean): RouteObject[] {
             { path: "/usage", element: withRouteSuspense(<LazyUsagePage />) },
             { path: "/costs", element: withRouteSuspense(<LazyCostsPage />) },
             { path: "/performance", element: withRouteSuspense(<LazyPerformancePage />) },
+            { path: "/alerts", element: withRouteSuspense(<LazyAlertsPage />) },
             { path: "/providers", element: withRouteSuspense(<LazyProvidersPage />) },
             { path: "/api-keys", element: withRouteSuspense(<LazyApiKeysPage />) },
             { path: "/pricing", element: withRouteSuspense(<LazyPricingPage />) },

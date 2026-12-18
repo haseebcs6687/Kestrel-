@@ -221,3 +221,51 @@ export function validateEffectiveFromDate(raw: string, now = new Date()): Valida
   }
   return { ok: true, value: trimmed };
 }
+
+/** Validate and trim an alert rule name (1..120 printable characters). */
+export function validateAlertRuleName(raw: string): ValidationResult<string> {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return { ok: false, error: "Rule name is required." };
+  }
+  if (hasControlCharacters(trimmed)) {
+    return { ok: false, error: "Rule name must not contain control characters." };
+  }
+  if (trimmed.length > 120) {
+    return { ok: false, error: "Rule name must be 120 characters or fewer." };
+  }
+  return { ok: true, value: trimmed };
+}
+
+/** Validate an alert threshold (`>= 0`, up to 8 decimals) without binary floats. */
+export function validateAlertThreshold(raw: string): ValidationResult<string> {
+  return validateUsdPer1m(raw, "Threshold");
+}
+
+/** Validate alert evaluation window in minutes (1..43200). */
+export function validateAlertWindowMinutes(raw: string): ValidationResult<number> {
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) {
+    return { ok: false, error: "Window minutes must be a positive whole number." };
+  }
+  const parsed = Number(trimmed);
+  if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > 43200) {
+    return { ok: false, error: "Window minutes must be between 1 and 43200." };
+  }
+  return { ok: true, value: parsed };
+}
+
+/** Validate optional provider scope identifier (lowercase trimmed, <= 64 chars). */
+export function validateOptionalScopeProvider(raw: string): ValidationResult<string | null> {
+  const trimmed = raw.trim().toLowerCase();
+  if (trimmed.length === 0) {
+    return { ok: true, value: null };
+  }
+  if (hasControlCharacters(trimmed)) {
+    return { ok: false, error: "Scope provider must not contain control characters." };
+  }
+  if (trimmed.length > 64) {
+    return { ok: false, error: "Scope provider must be 64 characters or fewer." };
+  }
+  return { ok: true, value: trimmed };
+}

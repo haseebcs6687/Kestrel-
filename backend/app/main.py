@@ -7,6 +7,8 @@ from fastapi.responses import JSONResponse
 from app.core.config import Settings, get_settings
 from app.core.logging import setup_logging
 from app.core.middleware import RequestIdAndLoggingMiddleware
+from app.modules.alerts.router import router as alerts_router
+from app.modules.alerts.service import AlertNotFoundError, AlertRuleNotFoundError
 from app.modules.analytics.queries import AnalyticsTimeout
 from app.modules.analytics.router import router as analytics_router
 from app.modules.api_keys.router import router as api_keys_router
@@ -189,6 +191,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             content={"detail": "Provider credentials encryption key is not configured"},
         )
 
+    @app.exception_handler(AlertRuleNotFoundError)
+    def alert_rule_not_found_handler(request: Request, exc: AlertRuleNotFoundError) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_404_NOT_FOUND,
+            content={"detail": "Alert rule not found"},
+        )
+
+    @app.exception_handler(AlertNotFoundError)
+    def alert_not_found_handler(request: Request, exc: AlertNotFoundError) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_404_NOT_FOUND,
+            content={"detail": "Alert not found"},
+        )
+
     app.add_middleware(RequestIdAndLoggingMiddleware)
 
     # Unversioned infrastructure probes (ADR-014)
@@ -202,6 +218,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(usage_router, prefix="/api/v1")
     app.include_router(pricing_router, prefix="/api/v1")
     app.include_router(providers_router, prefix="/api/v1")
+    app.include_router(alerts_router, prefix="/api/v1")
     app.include_router(analytics_router, prefix="/api/v1")
     app.include_router(audit_router, prefix="/api/v1")
 

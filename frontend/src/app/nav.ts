@@ -65,7 +65,7 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Alerts",
         to: "/alerts",
         icon: Bell,
-        enabled: false,
+        enabled: true,
       },
     ],
   },

@@ -1,7 +1,8 @@
-"""Standalone APScheduler background worker for periodic provider health checks (ADR-051)."""
+"""Standalone APScheduler background worker for provider health checks and alert evaluation."""
 
 import signal
 from collections.abc import Callable
+from datetime import datetime
 
 import httpx
 import structlog
@@ -12,6 +13,8 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings, get_settings
 from app.core.db import get_session_factory
 from app.core.logging import setup_logging
+from app.modules.alerts.models import AlertRule
+from app.modules.alerts.service import evaluate_workspace_alerts
 from app.modules.providers.models import ProviderConnection
 from app.modules.providers.service import execute_provider_probe_for_connection
 
@@ -57,6 +60,39 @@ def run_health_check_cycle(
     return checked
 
 
+def run_alert_evaluation_cycle(
+    *,
+    session_factory: Callable[[], Session] | None = None,
+    now: datetime | None = None,
+) -> int:
+    """Evaluate enabled alert rules across all workspaces that have active rules."""
+    resolved_factory = session_factory or get_session_factory()
+
+    with resolved_factory() as db:
+        workspace_ids = list(
+            db.scalars(
+                select(AlertRule.workspace_id)
+                .where(AlertRule.is_enabled.is_(True))
+                .distinct()
+                .order_by(AlertRule.workspace_id.asc())
+            ).all()
+        )
+
+    evaluated_workspaces = 0
+    for workspace_id in workspace_ids:
+        with resolved_factory() as db:
+            evaluate_workspace_alerts(
+                db,
+                workspace_id=workspace_id,
+                now=now,
+                record_audit=False,
+            )
+            evaluated_workspaces += 1
+
+    logger.info("worker_alert_evaluation_cycle_complete", workspaces_evaluated=evaluated_workspaces)
+    return evaluated_workspaces
+
+
 def create_scheduler(
     *,
     settings: Settings | None = None,
@@ -75,6 +111,17 @@ def create_scheduler(
         kwargs={
             "session_factory": session_factory,
             "settings": resolved_settings,
+        },
+    )
+    scheduler.add_job(
+        run_alert_evaluation_cycle,
+        trigger="interval",
+        seconds=resolved_settings.alert_evaluation_interval_seconds,
+        id="alert_evaluation_cycle",
+        max_instances=1,
+        coalesce=True,
+        kwargs={
+            "session_factory": session_factory,
         },
     )
     return scheduler
@@ -97,6 +144,7 @@ def main() -> None:
     logger.info(
         "worker_starting",
         interval_seconds=settings.health_check_interval_seconds,
+        alert_interval_seconds=settings.alert_evaluation_interval_seconds,
         timeout_seconds=settings.health_check_timeout_seconds,
     )
     try:

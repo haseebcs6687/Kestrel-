@@ -37,6 +37,7 @@ describe("Router configuration", () => {
     expect(prodPaths).toContain("/usage");
     expect(prodPaths).toContain("/costs");
     expect(prodPaths).toContain("/performance");
+    expect(prodPaths).toContain("/alerts");
     expect(prodPaths).toContain("/providers");
     expect(prodPaths).toContain("/api-keys");
     expect(prodPaths).toContain("/pricing");

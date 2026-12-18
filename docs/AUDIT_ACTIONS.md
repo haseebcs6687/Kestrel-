@@ -22,4 +22,9 @@ Derived from `git grep -n -B2 -A8 "audit_service.record\|record(" -- backend/app
 | `provider.update` | `user` | `provider_connection` | `updated_fields`, `has_api_key`, `is_enabled` | `backend/app/modules/providers/service.py` |
 | `provider.delete` | `user` | `provider_connection` | `name`, `provider_type` | `backend/app/modules/providers/service.py` |
 | `provider.check` | `user` | `provider_connection` | `name`, `provider_type`, `status`, `latency_ms`, `error_type` | `backend/app/modules/providers/service.py` |
+| `alert_rule.create` | `user` | `alert_rule` | `metric`, `comparator`, `severity`, `window_minutes` | `backend/app/modules/alerts/service.py` |
+| `alert_rule.update` | `user` | `alert_rule` | `updated_fields` | `backend/app/modules/alerts/service.py` |
+| `alert_rule.delete` | `user` | `alert_rule` | `metric` | `backend/app/modules/alerts/service.py` |
+| `alert.acknowledge` | `user` | `alert` | `rule_id`, `status` | `backend/app/modules/alerts/service.py` |
+| `alert.evaluate` | `user` | `workspace` | `evaluated_rules`, `fired`, `kept_firing`, `resolved` | `backend/app/modules/alerts/service.py` |
 | `demo.seed` | `system` | `workspace` | `workspace_slug`, `seed`, `days`, `events_per_day`, `inserted_prices`, `inserted_events`, `reset_performed` | `backend/app/cli/seed_demo.py` |

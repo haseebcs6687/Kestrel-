@@ -569,6 +569,5 @@ def test_worker_health_check_cycle_and_scheduler(
     assert bad_key_checks[0].error_type == "credentials_key_error"
 
     scheduler = create_scheduler(settings=worker_settings, session_factory=_session_ctx)  # type: ignore[arg-type]
-    jobs = scheduler.get_jobs()
-    assert len(jobs) == 1
-    assert jobs[0].id == "provider_health_check_cycle"
+    job_ids = {job.id for job in scheduler.get_jobs()}
+    assert "provider_health_check_cycle" in job_ids

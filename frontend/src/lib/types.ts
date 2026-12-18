@@ -354,3 +354,95 @@ export interface UpdateProviderRequest {
   clear_api_key?: boolean;
   is_enabled?: boolean;
 }
+
+/** backend/app/modules/alerts/schemas.py -> AlertMetricLiteral */
+export type AlertMetric = "error_rate" | "latency_p95_ms" | "cost_usd_daily" | "provider_unhealthy";
+
+/** backend/app/modules/alerts/schemas.py -> AlertComparatorLiteral */
+export type AlertComparator = "gt" | "gte" | "eq";
+
+/** backend/app/modules/alerts/schemas.py -> AlertSeverityLiteral */
+export type AlertSeverity = "info" | "warning" | "critical";
+
+/** backend/app/modules/alerts/schemas.py -> AlertStatusLiteral */
+export type AlertStatus = "firing" | "resolved";
+
+/** backend/app/modules/alerts/schemas.py -> AlertRuleRead */
+export interface AlertRuleRead {
+  id: string;
+  workspace_id: string;
+  name: string;
+  metric: AlertMetric;
+  comparator: AlertComparator;
+  threshold: string;
+  window_minutes: number;
+  scope_provider: string | null;
+  scope_model: string | null;
+  severity: AlertSeverity;
+  is_enabled: boolean;
+  created_by_user_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** backend/app/modules/alerts/schemas.py -> AlertRuleCreate */
+export interface CreateAlertRuleRequest {
+  name: string;
+  metric: AlertMetric;
+  comparator: AlertComparator;
+  threshold: string;
+  window_minutes: number;
+  scope_provider?: string | null;
+  scope_model?: string | null;
+  severity: AlertSeverity;
+  is_enabled?: boolean;
+}
+
+/** backend/app/modules/alerts/schemas.py -> AlertRuleUpdate */
+export interface UpdateAlertRuleRequest {
+  name?: string;
+  metric?: AlertMetric;
+  comparator?: AlertComparator;
+  threshold?: string;
+  window_minutes?: number;
+  scope_provider?: string | null;
+  scope_model?: string | null;
+  severity?: AlertSeverity;
+  is_enabled?: boolean;
+}
+
+/** backend/app/modules/alerts/schemas.py -> AlertRead */
+export interface AlertRead {
+  id: string;
+  workspace_id: string;
+  rule_id: string;
+  rule_name: string;
+  metric: AlertMetric;
+  comparator: AlertComparator;
+  threshold: string;
+  dedupe_key: string;
+  status: AlertStatus;
+  severity: AlertSeverity;
+  summary: string;
+  observed_value: string | null;
+  fired_at: string;
+  resolved_at: string | null;
+  acknowledged_at: string | null;
+  acknowledged_by_user_id: string | null;
+}
+
+/** backend/app/modules/alerts/schemas.py -> AlertEvaluateResponse */
+export interface AlertEvaluateResponse {
+  evaluated_rules: number;
+  fired: number;
+  kept_firing: number;
+  resolved: number;
+  noop: number;
+}
+
+/** backend/app/modules/alerts/schemas.py -> AlertSummaryResponse */
+export interface AlertSummaryResponse {
+  firing_count: number;
+  unacknowledged_firing_count: number;
+  critical_firing_count: number;
+}

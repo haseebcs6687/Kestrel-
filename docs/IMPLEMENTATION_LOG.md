@@ -1,5 +1,20 @@
 # Implementation Log — Kestrel AI Control Center
 
+## 2026-12-18 — Milestone 14: Alert Rules, Incident Evaluator, Worker Cycle & UI
+
+### Objectives
+- Part 0 & Part 1 — M13 Test Count Doc Fix & Migration `0007` (`docs/`, `backend/`):
+  - Corrected M13 backend test count note (`246` -> `245`) in `PROJECT_STATUS.md`, `TODO.md`, `IMPLEMENTATION_LOG.md`, and `PROJECT_CONTEXT.md`.
+  - Created `alert_rules` and `alerts` SQLAlchemy models (`app/modules/alerts/models.py`) registered in `models_registry.py` and reversible Migration `0007` (`create alert_rules and alerts`) with partial unique index `uq_alerts_workspace_dedupe_firing` (`WHERE status = 'firing'`); verified zero drift on scratch DB and in `test_migrations.py`.
+- Part 2 — Alerts Module & Decoupled Worker (`backend/app/modules/alerts/`, `backend/app/worker.py`):
+  - Implemented pure `Decimal` comparison, deduplication key building, and deterministic incident state transitions (`fire`, `keep_firing`, `resolve`, `noop`) in `evaluator.py` (`ADR-052`).
+  - Built workspace-scoped SQL metric queries (`error_rate`, `latency_p95_ms`, `cost_usd_daily`, `provider_unhealthy`), CRUD, on-demand evaluation, acknowledgement, and summary endpoints under `/api/v1/alerts*` with strict RBAC, audit logging (`alert_rule.*`, `alert.acknowledge`, `alert.evaluate`), and 404 cross-tenant isolation, plus periodic `alert_evaluation_cycle` inside `app.worker`.
+- Part 3 & Part 4 — Frontend `/alerts`, Notification Bell, Tests & Docs (`frontend/`, `backend/tests/`, `docs/`):
+  - Added typed alert contracts, runtime validators (`parseAlert*`), TanStack Query hooks, form validators (`setupForms.ts`), topbar `NotificationBell` displaying unacknowledged firing badge linking to `/alerts`, and lazy-loaded `/alerts` SPA view (`Alerts` + `Rules` tabs, status/severity filters, admin acknowledge/evaluate/CRUD dialogs, `MENU` nav link enabled).
+  - Added `test_alerts.py` + `test_migration_0007_upgrade_downgrade_and_constraints` (`250` total backend tests) and `alerts-page.test.tsx` (`76` total frontend Vitest tests); updated `DATABASE_SCHEMA.md`, `AUDIT_ACTIONS.md`, `ARCHITECTURE_DECISIONS.md` (`ADR-052`), `PROJECT_STATUS.md`, `ROADMAP.md`, `TODO.md`, `PROJECT_CONTEXT.md`, and `IMPLEMENTATION_LOG.md`.
+
+---
+
 ## 2026-12-18 — Milestone 13: Provider Connections, Health Checks & Worker
 
 ### Objectives
@@ -8,7 +23,7 @@
   - Added `PROVIDER_CREDENTIALS_KEY` (`SecretStr | None`), `HEALTH_CHECK_INTERVAL_SECONDS`, and `HEALTH_CHECK_TIMEOUT_SECONDS` to `Settings`; implemented fail-closed Fernet helpers (`crypto.py`), lightweight `httpx` adapters for `openai_compatible`, `gemini`, and `ollama` (`adapters.py`), workspace-scoped CRUD/check/health endpoints (`/api/v1/providers*`, `router.py`, `service.py`, `repository.py`), and a decoupled APScheduler worker (`app.worker`). Never exposes plaintext or encrypted secrets in API responses, audit logs, or structured logs.
 - Part 3 & Part 4 — Frontend `/providers`, Tests & Documentation (`frontend/`, `backend/tests/`, `docs/`):
   - Added runtime contract validators & TanStack Query hooks (`lib/api/providers/`), form validators (`setupForms.ts`), and lazy-loaded `/providers` UI (`ProvidersPage.tsx`, `ProviderFormDialog.tsx` clearing key inputs on submit/close, `DeleteProviderDialog.tsx`, `ProviderHealthHistoryDialog.tsx`), plus enabled `Providers` in `CONFIGURE` sidebar navigation.
-  - Added backend tests (`test_providers.py`, `test_migrations.py`, `test_config.py` -> `246` total PostgreSQL tests) and frontend Vitest tests (`providers-page.test.tsx`, `layout.test.tsx`, `router.test.tsx` -> `73` total Vitest tests); updated `DATABASE_SCHEMA.md`, `AUDIT_ACTIONS.md`, `ARCHITECTURE_DECISIONS.md` (`ADR-051`), `PROJECT_STATUS.md`, `ROADMAP.md`, `TODO.md`, `PROJECT_CONTEXT.md`, and `IMPLEMENTATION_LOG.md`.
+  - Added backend tests (`test_providers.py`, `test_migrations.py`, `test_config.py` -> `245` total PostgreSQL tests) and frontend Vitest tests (`providers-page.test.tsx`, `layout.test.tsx`, `router.test.tsx` -> `73` total Vitest tests); updated `DATABASE_SCHEMA.md`, `AUDIT_ACTIONS.md`, `ARCHITECTURE_DECISIONS.md` (`ADR-051`), `PROJECT_STATUS.md`, `ROADMAP.md`, `TODO.md`, `PROJECT_CONTEXT.md`, and `IMPLEMENTATION_LOG.md`.
 
 ---
 

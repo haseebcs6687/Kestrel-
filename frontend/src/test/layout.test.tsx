@@ -39,9 +39,9 @@ describe("AppShell and Sidebar navigation", () => {
     expect(within(nav).getByRole("link", { name: "Usage" })).toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "Costs" })).toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "Performance" })).toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: "Alerts" })).toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "Providers" })).toBeInTheDocument();
 
-    expect(within(nav).queryByText("Alerts")).not.toBeInTheDocument();
     expect(within(nav).queryByText("API Keys")).not.toBeInTheDocument();
     expect(within(nav).queryByText("Users")).not.toBeInTheDocument();
     expect(within(nav).queryByText("Audit Log")).not.toBeInTheDocument();
@@ -117,6 +117,16 @@ describe("AppShell and Sidebar navigation", () => {
                 created_at: "2026-12-01T00:00:00Z",
                 last_login_at: null,
                 workspace: { id: "ws-1", name: "Acme", slug: "acme" },
+              }),
+              { status: 200, headers: { "Content-Type": "application/json" } },
+            );
+          }
+          if (url.endsWith("/api/v1/alerts/summary")) {
+            return new Response(
+              JSON.stringify({
+                firing_count: 0,
+                unacknowledged_firing_count: 0,
+                critical_firing_count: 0,
               }),
               { status: 200, headers: { "Content-Type": "application/json" } },
             );

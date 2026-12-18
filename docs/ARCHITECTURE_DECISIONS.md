@@ -524,3 +524,18 @@
 - **Consequences**:
   - Key-less local endpoints (such as local Ollama) work without `PROVIDER_CREDENTIALS_KEY`, while encrypted secrets never enter DB plaintext, browser storage, HTTP payloads, or web worker threads.
   - Web API scaling remains independent of background scheduler frequency or upstream endpoint timeouts.
+
+---
+
+## ADR-052: Workspace Alert Evaluation Lifecycle and Partial-Unique Deduplication
+
+- **Status**: Accepted (2026-12-18)
+- **Context**: Repeated periodic worker cycles and on-demand rule evaluations must not spam duplicate active incidents when a workspace remains in breach, while cleared breaches must resolve automatically and permit future re-firing.
+- **Decision**:
+  1. Compute rule thresholds (`error_rate`, `latency_p95_ms`, `cost_usd_daily`, `provider_unhealthy`) using `Decimal` arithmetic (`NUMERIC(18, 8)`) against deterministic lookback windows `[now - window_minutes, now]` in `app.modules.alerts.evaluator` and `AlertRepository`.
+  2. Enforce database-level and service-level deduplication via deterministic `dedupe_key` (`rule:<rule_id>:p:<provider|*>:m:<model|*>`) and partial unique index `uq_alerts_workspace_dedupe_firing` on `(workspace_id, dedupe_key) WHERE status = 'firing'`.
+  3. Transitions follow four deterministic outcomes (`decide_alert_transition`): `fire` (new row, `status='firing'`), `keep_firing` (update existing active alert `observed_value` and `summary` in place), `resolve` (`status='resolved'`, `resolved_at=now`), or `noop`.
+  4. Run periodic evaluation inside decoupled `app.worker` (`alert_evaluation_cycle`) without writing repetitive `audit_logs` rows on background polls, while recording explicit admin rule/evaluate/acknowledge mutations.
+- **Consequences**:
+  - Active alert tables remain bounded to at most one firing incident per rule scope while preserving full historical resolved incidents and re-fire auditability.
+  - Administrators can evaluate rules synchronously via `POST /api/v1/alerts/evaluate` or rely on background polling identically.
