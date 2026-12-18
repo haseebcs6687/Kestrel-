@@ -511,3 +511,16 @@
 - **Decision**: Pass the anchor UTC timestamp `now` into `app.cli.seed_demo.generate_events()`, cap every generated `occurred_at <= now`, and scale the current (`day_offset == 0`) UTC day proportionally to elapsed seconds (`max(0, round(events_per_day * elapsed_seconds / 86_400))`) while holding baseline errors at ~2% plus a single 3-hour `google` spike 3 days prior to `now`.
 - **Consequences**:
   - Seeded 30-day analytics totals match inserted row counts exactly, and live tables never show future timestamps.
+
+---
+
+## ADR-051: Fernet Symmetric Provider Credential Storage (`PROVIDER_CREDENTIALS_KEY`) and Decoupled APScheduler Worker (`app.worker`)
+
+- **Status**: Accepted (2026-12-18)
+- **Context**: Upstream LLM provider monitoring requires storing workspace-configured provider API keys safely in PostgreSQL while executing periodic non-blocking metadata probes without coupling scheduler threads into FastAPI HTTP workers.
+- **Decision**:
+  1. Encrypt stored provider API keys using `cryptography.fernet.Fernet` backed by a dedicated environment secret `PROVIDER_CREDENTIALS_KEY` (`SecretStr | None = None`). Encryption and decryption fail closed (`ProviderCredentialsKeyError`, HTTP `503`) whenever `PROVIDER_CREDENTIALS_KEY` is missing, malformed, or rotated away; API responses, audit logs, and structured logs expose only a boolean `has_api_key` indicator.
+  2. Keep periodic probing cleanly decoupled inside `app.worker` (`APScheduler` `BlockingScheduler`) running as a separate OS process rather than inside the FastAPI server lifespan, probing only `is_enabled = true` connections with strict HTTP timeouts and writing append-only `provider_health_checks` rows without prompts or secret material.
+- **Consequences**:
+  - Key-less local endpoints (such as local Ollama) work without `PROVIDER_CREDENTIALS_KEY`, while encrypted secrets never enter DB plaintext, browser storage, HTTP payloads, or web worker threads.
+  - Web API scaling remains independent of background scheduler frequency or upstream endpoint timeouts.

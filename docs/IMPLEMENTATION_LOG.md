@@ -1,5 +1,17 @@
 # Implementation Log — Kestrel AI Control Center
 
+## 2026-12-18 — Milestone 13: Provider Connections, Health Checks & Worker
+
+### Objectives
+- Part 1 & Part 2 — Migration `0006`, Fernet Encryption, Providers API & APScheduler Worker (`backend/`):
+  - Added `provider_connections` and `provider_health_checks` SQLAlchemy models (`app/modules/providers/models.py`), registered in `models_registry.py`, and created reversible Migration `0006` (`create provider_connections and provider_health_checks`, zero schema drift confirmed via `alembic check` and `test_migrations.py`).
+  - Added `PROVIDER_CREDENTIALS_KEY` (`SecretStr | None`), `HEALTH_CHECK_INTERVAL_SECONDS`, and `HEALTH_CHECK_TIMEOUT_SECONDS` to `Settings`; implemented fail-closed Fernet helpers (`crypto.py`), lightweight `httpx` adapters for `openai_compatible`, `gemini`, and `ollama` (`adapters.py`), workspace-scoped CRUD/check/health endpoints (`/api/v1/providers*`, `router.py`, `service.py`, `repository.py`), and a decoupled APScheduler worker (`app.worker`). Never exposes plaintext or encrypted secrets in API responses, audit logs, or structured logs.
+- Part 3 & Part 4 — Frontend `/providers`, Tests & Documentation (`frontend/`, `backend/tests/`, `docs/`):
+  - Added runtime contract validators & TanStack Query hooks (`lib/api/providers/`), form validators (`setupForms.ts`), and lazy-loaded `/providers` UI (`ProvidersPage.tsx`, `ProviderFormDialog.tsx` clearing key inputs on submit/close, `DeleteProviderDialog.tsx`, `ProviderHealthHistoryDialog.tsx`), plus enabled `Providers` in `CONFIGURE` sidebar navigation.
+  - Added backend tests (`test_providers.py`, `test_migrations.py`, `test_config.py` -> `246` total PostgreSQL tests) and frontend Vitest tests (`providers-page.test.tsx`, `layout.test.tsx`, `router.test.tsx` -> `73` total Vitest tests); updated `DATABASE_SCHEMA.md`, `AUDIT_ACTIONS.md`, `ARCHITECTURE_DECISIONS.md` (`ADR-051`), `PROJECT_STATUS.md`, `ROADMAP.md`, `TODO.md`, `PROJECT_CONTEXT.md`, and `IMPLEMENTATION_LOG.md`.
+
+---
+
 ## 2026-12-18 — Milestone 12c: Usage, Costs & Performance Pages
 
 ### Objectives

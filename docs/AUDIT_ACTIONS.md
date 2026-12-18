@@ -18,4 +18,8 @@ Derived from `git grep -n -B2 -A8 "audit_service.record\|record(" -- backend/app
 | `api_key.revoke` | `user` | `api_key` | `name`, `key_prefix` | `backend/app/modules/api_keys/service.py` |
 | `pricing.model_created` | `user` | `model_price` | `provider`, `model`, `effective_from`, `input_per_1m_usd`, `output_per_1m_usd`, `source_url` | `backend/app/modules/pricing/service.py` |
 | `pricing.backfill` | `user` | `usage_events` | `updated`, `skipped`, `more_available`, `provider`, `model`, `from_date`, `to_date` | `backend/app/modules/pricing/service.py` |
+| `provider.create` | `user` | `provider_connection` | `name`, `provider_type`, `has_api_key`, `is_enabled` | `backend/app/modules/providers/service.py` |
+| `provider.update` | `user` | `provider_connection` | `updated_fields`, `has_api_key`, `is_enabled` | `backend/app/modules/providers/service.py` |
+| `provider.delete` | `user` | `provider_connection` | `name`, `provider_type` | `backend/app/modules/providers/service.py` |
+| `provider.check` | `user` | `provider_connection` | `name`, `provider_type`, `status`, `latency_ms`, `error_type` | `backend/app/modules/providers/service.py` |
 | `demo.seed` | `system` | `workspace` | `workspace_slug`, `seed`, `days`, `events_per_day`, `inserted_prices`, `inserted_events`, `reset_performed` | `backend/app/cli/seed_demo.py` |

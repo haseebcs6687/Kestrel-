@@ -112,33 +112,35 @@ Workspace-scoped API keys for telemetry ingestion.
 - **Status**: Implemented (`0004`)
 
 ### 4. `provider_connections`
-Credentials for upstream providers (Groq, Gemini, Ollama) encrypted at rest.
+Credentials and metadata for upstream LLM providers (`openai_compatible`, `gemini`, `ollama`), encrypted at rest with Fernet (`PROVIDER_CREDENTIALS_KEY`, ADR-051).
 - `id`: `UUID PRIMARY KEY DEFAULT gen_random_uuid()`
 - `workspace_id`: `UUID NOT NULL REFERENCES workspaces(id) ON DELETE RESTRICT`
 - `name`: `VARCHAR(120) NOT NULL`
-- `provider_type`: `VARCHAR(32) NOT NULL CHECK (provider_type IN ('openai_compatible', 'gemini'))`
-- `base_url`: `TEXT NULL`
-- `encrypted_credential`: `BYTEA NULL` (Fernet-encrypted token)
-- `credential_last4`: `VARCHAR(4) NULL`
+- `provider_type`: `VARCHAR(32) NOT NULL CHECK (provider_type IN ('openai_compatible', 'gemini', 'ollama'))`
+- `base_url`: `TEXT NULL CHECK (base_url IS NULL OR char_length(base_url) <= 2048)`
+- `default_model`: `VARCHAR(128) NULL`
+- `encrypted_api_key`: `BYTEA NULL` (nullable for local keyless Ollama; Fernet ciphertext)
 - `is_enabled`: `BOOLEAN NOT NULL DEFAULT true`
+- `created_by_user_id`: `UUID NULL REFERENCES users(id) ON DELETE SET NULL`
 - `created_at`: `TIMESTAMPTZ NOT NULL DEFAULT now()`
 - `updated_at`: `TIMESTAMPTZ NOT NULL DEFAULT now()`
-- **Constraints**: `UNIQUE (workspace_id, name)`
-- **Status**: Planned
+- **Constraints**: `UNIQUE (workspace_id, name)` (`uq_provider_connections_workspace_name`)
+- **Indexes**: `ix_provider_connections_workspace_enabled` on `(workspace_id, is_enabled)`
+- **Status**: Implemented (`0006`)
 
 ### 5. `provider_health_checks`
-Probe history for configured provider connections.
-- `id`: `BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY`
+Point-in-time probe history for configured provider connections.
+- `id`: `UUID PRIMARY KEY DEFAULT gen_random_uuid()`
 - `workspace_id`: `UUID NOT NULL REFERENCES workspaces(id) ON DELETE RESTRICT`
 - `provider_connection_id`: `UUID NOT NULL REFERENCES provider_connections(id) ON DELETE CASCADE`
-- `checked_at`: `TIMESTAMPTZ NOT NULL`
-- `status`: `VARCHAR(16) NOT NULL CHECK (status IN ('ok', 'degraded', 'down'))`
-- `latency_ms`: `INT NULL`
+- `status`: `VARCHAR(16) NOT NULL CHECK (status IN ('healthy', 'degraded', 'unhealthy'))`
+- `latency_ms`: `INT NULL CHECK (latency_ms IS NULL OR latency_ms >= 0)`
 - `error_type`: `VARCHAR(64) NULL`
+- `checked_at`: `TIMESTAMPTZ NOT NULL DEFAULT now()`
 - **Indexes**:
-  - `(provider_connection_id, checked_at DESC)`
-  - `(workspace_id, checked_at DESC)`
-- **Status**: Planned
+  - `ix_provider_health_checks_connection_checked_at` on `(provider_connection_id, checked_at DESC)`
+  - `ix_provider_health_checks_workspace_checked_at` on `(workspace_id, checked_at DESC)`
+- **Status**: Implemented (`0006`)
 
 ### 6. `model_prices`
 Effective token rates per 1M tokens.
