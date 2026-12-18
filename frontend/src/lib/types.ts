@@ -446,3 +446,41 @@ export interface AlertSummaryResponse {
   unacknowledged_firing_count: number;
   critical_firing_count: number;
 }
+
+/** backend/app/modules/users/schemas.py -> CreateUserRequest */
+export interface CreateUserRequest {
+  email: string;
+  password: string;
+  role: "admin" | "viewer";
+}
+
+/** backend/app/modules/users/schemas.py -> UpdateUserRequest */
+export interface UpdateUserRequest {
+  role?: "admin" | "viewer";
+  is_active?: boolean;
+}
+
+/** backend/app/modules/users/schemas.py -> SetPasswordRequest */
+export interface SetPasswordRequest {
+  new_password: string;
+}
+
+/** backend/app/modules/auth/schemas.py -> ChangePasswordRequest */
+export interface ChangePasswordRequest {
+  current_password: string;
+  new_password: string;
+}
+
+/** backend/app/modules/audit/schemas.py -> AuditLogRead */
+export interface AuditLogRead {
+  id: number;
+  workspace_id: string;
+  actor_type: string;
+  actor_user_id: string | null;
+  action: string;
+  target_type: string | null;
+  target_id: string | null;
+  request_id: string | null;
+  details: Record<string, unknown>;
+  created_at: string;
+}

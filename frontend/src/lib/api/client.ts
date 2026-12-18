@@ -8,6 +8,7 @@ import { getApiBaseUrl, notifySessionExpired, refreshSession } from "@/lib/api/s
 import { getAccessToken } from "@/lib/api/tokenStore";
 import type {
   ApiErrorBody,
+  ChangePasswordRequest,
   LoginRequest,
   MeResponse,
   RegisterRequest,
@@ -75,6 +76,15 @@ function selectSafeHttpErrorMessage(path: string, status: number): string {
   }
   if (path.startsWith("/api/v1/providers") && status === 503) {
     return "Provider credentials encryption is not configured on the server.";
+  }
+  if (path === "/api/v1/users" && status === 409) {
+    return "That email is already registered.";
+  }
+  if (path.startsWith("/api/v1/users/") && (status === 409 || status === 400)) {
+    return "Cannot deactivate or demote the last active administrator.";
+  }
+  if (path === "/api/v1/auth/change-password" && status === 400) {
+    return "Current password is incorrect or matches the new password.";
   }
   if (status === 401) {
     return "Your session has expired. Please sign in again.";
@@ -245,5 +255,13 @@ export function registerRequest(payload: RegisterRequest): Promise<UserRead> {
 export function fetchMeRequest(): Promise<MeResponse> {
   return apiFetch<MeResponse>("/api/v1/auth/me", {
     method: "GET",
+  });
+}
+
+export function changePasswordRequest(payload: ChangePasswordRequest): Promise<void> {
+  return apiFetch<void>("/api/v1/auth/change-password", {
+    method: "POST",
+    body: payload,
+    cache: "no-store",
   });
 }

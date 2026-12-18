@@ -41,11 +41,11 @@ describe("AppShell and Sidebar navigation", () => {
     expect(within(nav).getByRole("link", { name: "Performance" })).toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "Alerts" })).toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "Providers" })).toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: "Settings" })).toBeInTheDocument();
 
     expect(within(nav).queryByText("API Keys")).not.toBeInTheDocument();
     expect(within(nav).queryByText("Users")).not.toBeInTheDocument();
     expect(within(nav).queryByText("Audit Log")).not.toBeInTheDocument();
-    expect(within(nav).queryByText("Settings")).not.toBeInTheDocument();
     expect(screen.getByText("Not signed in")).toBeInTheDocument();
   });
 
@@ -153,10 +153,15 @@ describe("AppShell and Sidebar navigation", () => {
       const nav = screen.getByRole("navigation", { name: "Main navigation" });
       expect(await within(nav).findByRole("link", { name: "Pricing" })).toBeInTheDocument();
       expect(within(nav).getByText("CONFIGURE")).toBeInTheDocument();
+      expect(within(nav).getByRole("link", { name: "Settings" })).toBeInTheDocument();
       if (role === "admin") {
         expect(within(nav).getByRole("link", { name: "API Keys" })).toBeInTheDocument();
+        expect(within(nav).getByRole("link", { name: "Users" })).toBeInTheDocument();
+        expect(within(nav).getByRole("link", { name: "Audit Log" })).toBeInTheDocument();
       } else {
         expect(within(nav).queryByRole("link", { name: "API Keys" })).not.toBeInTheDocument();
+        expect(within(nav).queryByRole("link", { name: "Users" })).not.toBeInTheDocument();
+        expect(within(nav).queryByRole("link", { name: "Audit Log" })).not.toBeInTheDocument();
       }
       view.unmount();
     }

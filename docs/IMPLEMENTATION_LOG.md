@@ -1,5 +1,16 @@
 # Implementation Log — Kestrel AI Control Center
 
+## 2026-12-18 — Milestone 15: Admin & Settings Pages (`/users`, `/audit`, `/settings`)
+
+### Objectives
+- Part 1 — API Layer, Admin Pages, Settings & Routing (`frontend/src/`):
+  - Extended `lib/types.ts`, `lib/validation/setupForms.ts`, and `lib/api/client.ts` (`changePasswordRequest`, safe HTTP 409/400 messages for user provisioning, last-admin lock, and password change); created `lib/api/users/` and `lib/api/audit/` with runtime contract validators (`parseUserRead`/`parseUserList`, `parseAuditLogEntry`/`parseAuditLogList` throwing `ApiError kind="contract"`), `gcTime: 0` on password mutations, and TanStack Query hooks.
+  - Built lazy-loaded `/users` (`UsersPage.tsx`, `CreateUserDialog.tsx`, `ResetPasswordDialog.tsx`: admin-only zero-probe viewer gate, user list with UTC dates, role/active toggles surfacing last-admin 409/400 errors, password inputs cleared immediately on submit/close), `/audit` (`AuditLogsPage.tsx`: admin-only zero-probe gate, server-side `action` filter, clearly labeled client-side `actor_type`/`target_type` filters, 25-row lookahead pagination, plaintext XSS-safe JSON details), and `/settings` (`SettingsPage.tsx`: read-only `/auth/me` account & workspace profile, Light/Dark `useTheme()` toggle, and `POST /api/v1/auth/change-password` form clearing all inputs); enabled `Users` and `Audit Log` (admin-only) plus `Settings` (all authenticated users) in `nav.ts` and `router.tsx`.
+- Part 2 & Part 3 — Tests & Documentation (`frontend/src/test/`, `docs/`):
+  - Added `admin-pages.test.tsx` (viewer zero-network gating on `/users` & `/audit`, create/toggle/last-admin 409/reset-password clearing, server & client audit filtering + pagination + XSS safety, `/settings` metadata/theme/change-password clearing, runtime validators, zero console warnings, and `vitest-axe`) and updated `layout.test.tsx` & `router.test.tsx` (`80/80` passing Vitest tests); updated `PROJECT_STATUS.md`, `ROADMAP.md`, `TODO.md`, `PROJECT_CONTEXT.md`, and `IMPLEMENTATION_LOG.md`.
+
+---
+
 ## 2026-12-18 — Milestone 14: Alert Rules, Incident Evaluator, Worker Cycle & UI
 
 ### Objectives

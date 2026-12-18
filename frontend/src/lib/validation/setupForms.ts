@@ -269,3 +269,42 @@ export function validateOptionalScopeProvider(raw: string): ValidationResult<str
   }
   return { ok: true, value: trimmed };
 }
+
+/** Validate an email address for user provisioning (trimmed, <= 320 chars, basic structure). */
+export function validateUserEmail(raw: string): ValidationResult<string> {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return { ok: false, error: "Email is required." };
+  }
+  if (hasControlCharacters(trimmed) || trimmed.length > 320) {
+    return { ok: false, error: "Enter a valid email address (up to 320 characters)." };
+  }
+  const atIndex = trimmed.indexOf("@");
+  if (atIndex <= 0 || atIndex === trimmed.length - 1 || !trimmed.slice(atIndex + 1).includes(".")) {
+    return { ok: false, error: "Enter a valid email address." };
+  }
+  return { ok: true, value: trimmed };
+}
+
+/** Validate user password policy matching backend Pydantic constraints (12..128 characters). */
+export function validatePasswordMin12(raw: string, label = "Password"): ValidationResult<string> {
+  if (raw.length < 12) {
+    return { ok: false, error: `${label} must be at least 12 characters.` };
+  }
+  if (raw.length > 128) {
+    return { ok: false, error: `${label} must be 128 characters or fewer.` };
+  }
+  return { ok: true, value: raw };
+}
+
+/** Validate optional audit action filter string (trimmed, <= 64 chars, no control chars). */
+export function validateOptionalAuditAction(raw: string): ValidationResult<string | null> {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return { ok: true, value: null };
+  }
+  if (hasControlCharacters(trimmed) || trimmed.length > 64) {
+    return { ok: false, error: "Action filter must be 64 printable characters or fewer." };
+  }
+  return { ok: true, value: trimmed };
+}

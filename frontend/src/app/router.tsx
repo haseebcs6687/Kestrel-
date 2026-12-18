@@ -30,6 +30,15 @@ const LazyApiKeysPage = lazy(() =>
 const LazyPricingPage = lazy(() =>
   import("@/pages/PricingPage").then((m) => ({ default: m.PricingPage })),
 );
+const LazyUsersPage = lazy(() =>
+  import("@/pages/UsersPage").then((m) => ({ default: m.UsersPage })),
+);
+const LazyAuditLogsPage = lazy(() =>
+  import("@/pages/AuditLogsPage").then((m) => ({ default: m.AuditLogsPage })),
+);
+const LazySettingsPage = lazy(() =>
+  import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
+);
 const LazyNotFoundPage = lazy(() =>
   import("@/pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage })),
 );
@@ -62,6 +71,9 @@ export function buildRoutes(includeDesignSystem: boolean): RouteObject[] {
             { path: "/providers", element: withRouteSuspense(<LazyProvidersPage />) },
             { path: "/api-keys", element: withRouteSuspense(<LazyApiKeysPage />) },
             { path: "/pricing", element: withRouteSuspense(<LazyPricingPage />) },
+            { path: "/users", element: withRouteSuspense(<LazyUsersPage />) },
+            { path: "/audit", element: withRouteSuspense(<LazyAuditLogsPage />) },
+            { path: "/settings", element: withRouteSuspense(<LazySettingsPage />) },
           ],
         },
       ],

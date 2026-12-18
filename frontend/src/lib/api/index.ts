@@ -8,6 +8,7 @@ export {
 } from "@/lib/api/errors";
 export {
   apiFetch,
+  changePasswordRequest,
   fetchMeRequest,
   loginRequest,
   registerRequest,
