@@ -2,158 +2,114 @@
 
 [![CI](https://github.com/haseebcs6687/Kestrel-/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/haseebcs6687/Kestrel-/actions/workflows/ci.yml)
 
-Kestrel AI Control Center is an observability and operations dashboard for LLM-powered applications. It tracks usage, token consumption, cost, latency, errors, provider health, and operational alerts across AI systems, providing engineering teams with centralized visibility and control over their LLM integrations.
+**Kestrel AI Control Center** is an **ingest-API-first LLM observability, cost-monitoring, and operational governance platform with zero prompt or response storage**. Applications emit sanitized token, latency, status, and metadata telemetry via a lightweight fail-safe Python SDK (`kestrel-client`) while Kestrel handles multi-tenant attribution, historical price snapshotting, analytics, upstream provider health probes, threshold alerting, and Prometheus operational monitoring.
 
-**Status: in development — Milestone 12b**
+---
 
-## Tech Stack
+## Verified Capabilities & Feature Matrix
+
+| Area | Implemented Capabilities | Key Modules / Docs |
+|---|---|---|
+| **Auth, RBAC & Audit** | Argon2id password hashing, 15-min HS256 in-memory JWTs, rotating `HttpOnly` refresh cookies with family reuse revocation & Web Locks (`X-Kestrel-Client: web`), `admin`/`viewer` RBAC, last-admin workspace lock, and append-only sanitized audit log (`/users`, `/audit`, `/settings`) | `backend/app/modules/{auth,users,audit}`, [`SECURITY.md`](docs/SECURITY.md) |
+| **API Keys & Idempotent Ingest** | Workspace-scoped `kst_` keys (256-bit random, SHA-256 hash at rest, displayed strictly once), `X-API-Key` isolation, partial-unique `idempotency_key` deduplication (`ON CONFLICT DO NOTHING`), strict `extra="forbid"` rejecting prompt/response fields & non-echoing `422` validation | `backend/app/modules/{api_keys,ingest}`, [`INGEST_API.md`](docs/INGEST_API.md) |
+| **Pricing Snapshots & Backfill** | Versioned workspace `model_prices`, exact `Decimal` cost math serialized as 8-decimal strings (`^\d+\.\d{8}$`), ingest-time cost snapshotting, unpriced 90d discovery, and admin SQL backfill (50k batch cap) (`/pricing`) | `backend/app/modules/pricing`, [`PRICING.md`](docs/PRICING.md) |
+| **On-Demand Analytics** | Workspace `/api/v1/analytics/{summary,timeseries,breakdown,latency-distribution,cost-anomalies}` computed over raw `usage_events` (`percentile_cont`, UTC buckets, `statement_timeout = 10s`), lazy ECharts + accessible data tables (`/dashboard`, `/usage`, `/costs`, `/performance`) | `backend/app/modules/{analytics,usage}`, [`ANALYTICS.md`](docs/ANALYTICS.md), [`PERFORMANCE.md`](docs/PERFORMANCE.md) |
+| **Providers & Health Worker** | Fernet-encrypted upstream provider credentials (`PROVIDER_CREDENTIALS_KEY`), strict-timeout probes (`openai_compatible`, `gemini`, `ollama`), manual & periodic decoupled APScheduler `app.worker` probes (`/providers`) | `backend/app/modules/providers`, `backend/app/worker.py` |
+| **Alerts & Notification Bell** | Threshold rules (`error_rate`, `latency_p95_ms`, `cost_usd_daily`, `provider_unhealthy`), pure `Decimal` evaluator with partial-unique active dedupe (`WHERE status='firing'`), admin acknowledge flow & topbar bell (`/alerts`) | `backend/app/modules/alerts`, `frontend/src/features/alerts` |
+| **Prometheus & Grafana** | Unversioned `GET /metrics` with optional bearer gate (`METRICS_AUTH_TOKEN`), normalized route templates (`KESTREL_REGISTRY`), `infra/monitoring/` Grafana dashboard & optional Compose `monitoring` profile | `backend/app/core/metrics.py`, [`compose.yaml`](compose.yaml) |
+| **Python SDK & Examples** | Non-blocking `kestrel-client` (`track()`, `record()`, OpenAI/Ollama/Gemini extractors, bounded retries) plus `examples/` (`kestrel-examples`) covering OpenAI-compatible/Groq, Ollama, and Gemini with offline contract tests | [`sdk/python/`](sdk/python/README.md), [`examples/`](examples/README.md) |
+| **Playwright E2E Suite** | Single-worker Chromium tests (`npm run test:e2e`, isolated from Vitest) covering register -> reload cookie persistence -> logout, one-time API key + pricing creation, full-app navigation smoke, and dark desktop/mobile captures | `frontend/e2e/kestrel.spec.ts` |
+| **Production Packaging** | Multi-stage `backend/Dockerfile` (`uv`, non-root UID 10001) & `frontend/Dockerfile` (`node:24` -> `nginx:1.27`), single-origin `infra/nginx/default.conf`, `compose.prod.yaml`, backup scripts (`scripts/backup_postgres.{ps1,sh}`), and deployment runbook | [`DEPLOYMENT.md`](docs/DEPLOYMENT.md), [`compose.prod.yaml`](compose.prod.yaml) |
+
+---
+
+## Architecture & Tech Stack
+
+```
+App + kestrel-client (X-API-Key) ──▶ POST /api/v1/ingest/events ──┐
+Browser SPA (In-memory JWT + HttpOnly Cookie) ─▶ Nginx (/api/) ──▶ FastAPI API (:8000) ──▶ PostgreSQL 17
+                                                                           ▲                    ▲
+APScheduler Worker (app.worker: provider probes + alert evaluation) ───────┴────────────────────┤
+Prometheus (optional monitoring profile) ──▶ GET /metrics ──▶ Grafana                           │
+```
 
 | Layer | Technologies |
 |---|---|
-| **Backend** | Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2.0 (sync), Alembic, PostgreSQL, Argon2id, PyJWT |
-| **Frontend** | React 19, TypeScript (strict), Vite, Tailwind CSS v4, shadcn/ui, TanStack Query, Apache ECharts |
-| **Worker** | Python 3.13, APScheduler, httpx (async outbound) |
-| **Infrastructure & Ops** | Docker Compose, Nginx, Prometheus, Grafana, GitHub Actions |
-| **Testing** | pytest, Vitest, Testing Library, vitest-axe, Playwright (planned) |
+| **Backend & Worker** | Python 3.13, `uv`, FastAPI, Pydantic v2, SQLAlchemy 2.0 (sync), Alembic (`0001`–`0007`), PostgreSQL 17, Argon2id, PyJWT, Cryptography (Fernet), APScheduler, `prometheus-client`, Structlog |
+| **Frontend** | React 19, TypeScript (strict), Vite 8, Tailwind CSS v4, shadcn/ui (Radix), TanStack Query, Apache ECharts, IBM Plex Sans (self-hosted) |
+| **SDK & Examples** | `kestrel-client` (`httpx`), `openai`, `ollama`, `google-genai` |
+| **Infrastructure & QA** | Docker Compose, Nginx, Prometheus, Grafana, GitHub Actions, pytest, Vitest, Testing Library, `vitest-axe`, Playwright, Ruff, ESLint, Prettier, Gitleaks |
 
-## Project Documentation
+**Deep-dive documentation:**
+- [System Architecture (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md) & [ADRs (`docs/ARCHITECTURE_DECISIONS.md`)](docs/ARCHITECTURE_DECISIONS.md)
+- [Engineering Case Study (`docs/CASE_STUDY.md`)](docs/CASE_STUDY.md) & [Demo Script (`docs/DEMO_SCRIPT.md`)](docs/DEMO_SCRIPT.md)
+- [Security Architecture & Threat Model (`docs/SECURITY.md`)](docs/SECURITY.md)
+- [Production Deployment & Free-Hosting Guide (`docs/DEPLOYMENT.md`)](docs/DEPLOYMENT.md)
 
-- [Engineering Roadmap](docs/ROADMAP.md) — Phased milestone breakdown and architecture philosophy.
-- [Product Requirements Document (PRD)](docs/PRD.md) — Product vision, user roles, functional and non-functional requirements.
-- [UI & Design System Specification](docs/UI_SPEC.md) — Tokens, WCAG contrast pairs, layout shell, components, and chart conventions.
-- [System Architecture](docs/ARCHITECTURE.md) — Process topology, architectural invariants, backend modules, and provider adapter design.
-- [Security Architecture & Policies](docs/SECURITY.md) — Authentication architecture, Argon2id, JWT token claims, session rotation, audit logging, and tenant isolation.
-- [Database Schema Design](docs/DATABASE_SCHEMA.md) — Catalog of 12 relational tables, conventions, constraints, and Mermaid ERD.
-- [Telemetry Ingest API Contract](docs/INGEST_API.md) — Public ingestion endpoint schema, idempotency rules, and privacy guarantees.
-- [Model Pricing & Demo Seed Guide](docs/PRICING.md) — Exact `Decimal` cost arithmetic, snapshot/backfill rules, pricing endpoints, and dev-only demo seed CLI.
-- [Sending Real Telemetry Data](docs/REAL_DATA_GUIDE.md) — End-to-end setup guide for creating API keys, sending events with `kestrel-client`, pricing models, and verifying `/dashboard`.
-- [Analytics API Specification](docs/ANALYTICS.md) — Summary, timeseries, breakdown, latency distribution, and cost-anomaly contracts and semantics.
-- [Analytics Performance Report](docs/PERFORMANCE.md) — Empirical 120k/600k benchmarks, EXPLAIN headlines, table sizes, and hardware limitations.
-- [Audit Action Catalog](docs/AUDIT_ACTIONS.md) — Exhaustive catalog of recorded `audit_logs` actions, actor/target types, and detail keys.
-- [Architecture Decisions (ADRs)](docs/ARCHITECTURE_DECISIONS.md) — Architecture Decision Records documenting key engineering trade-offs.
-- [Learning Notes](docs/LEARNING_NOTES.md) — Key conceptual definitions, operational rationale, and interview takeaways.
-- [Project Context](docs/PROJECT_CONTEXT.md) — Compact context for agent continuity, environment state, and direct-to-main workflow.
-- [Project Status](docs/PROJECT_STATUS.md) — Current milestone status matrix and implementation tracking.
-- [Implementation Log](docs/IMPLEMENTATION_LOG.md) — Chronological log of milestones and modifications.
-- [TODO](docs/TODO.md) — Remaining planning specs and upcoming milestones.
+---
 
-## Implementation Status
+## Quickstart (Local Development)
 
-**Implemented**: Repository skeleton, documentation system, Docker Compose PostgreSQL 17 development environment, FastAPI backend skeleton with configuration, structured logging, request-ID middleware, database connection module, `/health` and `/health/ready` probes, database schema design, Alembic migrations (`0001`–`0005`), SQLAlchemy 2.0 `workspaces`, `users`, `refresh_tokens`, canonical `audit_logs`, `api_keys`, `usage_events`, and `model_prices` models, Argon2id password hashing, JWT bearer token authentication, HttpOnly refresh token rotation with reuse detection, `/api/v1/auth/*` (including `/change-password`), user management module (`/api/v1/users*`) with workspace row lock concurrency protection, API key management (`/api/v1/api-keys*`), telemetry ingestion endpoint (`POST /api/v1/ingest/events`) with live pricing snapshots, usage event feed (`GET /api/v1/usage/events`), model pricing, unpriced discovery & backfill endpoints (`/api/v1/pricing/{models,unpriced,backfill}`), workspace analytics API (`/api/v1/analytics/{summary,timeseries,breakdown,latency-distribution,cost-anomalies}`) with `statement_timeout` protection, dev-only deterministic demo seed CLI (`app.cli.seed_demo`) & `_perf` benchmark CLI (`app.cli.measure_analytics`), `/api/v1/audit-logs`, sanitized 422 validation errors omitting submitted inputs, Python client SDK (`sdk/python/` `kestrel-client`) with contract tests against the live backend, Vite + React + TypeScript frontend foundation (`frontend/`) with WCAG AA light/dark tokens, layout shell, base UI/chart components, dev-only `/design-system`, frontend authentication & session management (memory-only access tokens, HttpOnly cookie refresh with single-flight + Web Locks, `/login` & `/register`, route guards, topbar user menu), validated analytics API data layer & Dashboard page (KPI cards, lazy ECharts timeseries, breakdowns, UTC recent events feed, accessible fallback tables), self-service `/api-keys` & `/pricing` setup pages with reveal-once key hygiene and cost backfill, and GitHub Actions CI workflow. Tested with 239 backend tests, 20 SDK tests, and 63 frontend Vitest tests (plus a live contract check against a seeded scratch database).
+### Prerequisites
+- Docker Desktop (PostgreSQL 17)
+- Python 3.13 + [`uv`](https://docs.astral.sh/uv/)
+- Node.js 24 (`frontend/.nvmrc`) + `npm`
 
-## Frontend
-
-The Kestrel SPA lives in [`frontend/`](frontend/README.md). It implements memory-only JWT access tokens, `HttpOnly` refresh rotation with single-flight + Web Locks (`X-Kestrel-Client: web`), `/login` and `/register` pages, route guards, user menu, dev-only `/design-system`, the `/dashboard` view backed by `/api/v1/analytics/*` and `/api/v1/usage/events`, and Milestone 12b `/api-keys` and `/pricing` setup pages.
-
-## Running the App
-
-Ensure Docker PostgreSQL is running (`docker compose up -d`) and migrations are applied (`cd backend && uv run alembic upgrade head`), then run both servers:
-
+### 1. Start PostgreSQL & Apply Migrations
 ```bash
-# Terminal 1 — FastAPI backend (127.0.0.1:8000)
+cp .env.example .env
+# Edit .env and set unique POSTGRES_PASSWORD and a >=32-char JWT_SECRET_KEY
+docker compose up -d postgres
+docker compose ps
+
+cd backend
+uv sync
+uv run alembic upgrade head
+```
+
+### 2. Start Backend API, Worker & Frontend
+```bash
+# Terminal 1 — FastAPI API (127.0.0.1:8000)
 cd backend
 uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 
-# Terminal 2 — Vite dev server (127.0.0.1:5173, proxies /api to :8000)
+# Terminal 2 — Background Worker (optional for provider health checks & alert evaluation)
+cd backend
+uv run python -m app.worker
+
+# Terminal 3 — Vite SPA (127.0.0.1:5173, proxies /api to :8000)
 cd frontend
+npm ci
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173`.
+Open `http://127.0.0.1:5173`. See [`docs/REAL_DATA_GUIDE.md`](docs/REAL_DATA_GUIDE.md) to ingest telemetry with `kestrel-client`, or [`sdk/python/README.md`](sdk/python/README.md) and [`examples/README.md`](examples/README.md).
 
-## Python Client SDK
+### Optional Stacks
+- **Local Prometheus & Grafana**: `docker compose --profile monitoring up -d` (Grafana on `127.0.0.1:3001`, Prometheus on `127.0.0.1:9090`).
+- **Production-Like Compose Stack**: See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for [`compose.prod.yaml`](compose.prod.yaml), Nginx reverse proxy, and [`scripts/backup_postgres.ps1`](scripts/backup_postgres.ps1) / [`scripts/backup_postgres.sh`](scripts/backup_postgres.sh).
 
-The `kestrel-client` SDK lives in [`sdk/python/`](sdk/python/README.md). It provides fail-safe, non-blocking context tracking (`track()`), manual recording (`record()`), provider response usage extractors (`usage_from_openai`, `usage_from_ollama`, `usage_from_gemini`, `estimate_tokens`), bounded background queueing with idempotent retries, and zero prompt/response transmission.
+---
 
-## Continuous Integration
+## Verification & CI Quality Gate
 
-Every push to `main` and pull request triggers automated CI checks defined in [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
-1. **Backend (`backend`)**: Runs on Ubuntu with a real PostgreSQL 17 service container. Performs `uv run ruff check .`, `uv run ruff format --check .`, `uv run alembic upgrade head`, `uv run alembic check` (schema drift detection), and `uv run pytest -ra` (239 tests including SDK contract test).
-2. **SDK (`sdk`)**: Runs inside `sdk/python/` performing `uv sync --locked`, `uv run ruff check .`, `uv run ruff format --check .`, and `uv run pytest -ra` (20 tests).
-3. **Frontend (`frontend`)**: Runs inside `frontend/` (Node 24 from `.nvmrc`) performing `npm ci`, `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test -- --run` (63 tests), and `npm run build`.
-4. **Secret Scan (`secrets`)**: Full repository scan using the in-repo script `scripts/secret_scan.py` followed by `gitleaks/gitleaks-action@v3`.
-5. **Dependency Audit (`dependency-audit`)**: Exports locked dependencies and runs `pip-audit` via `uvx` (advisory, non-blocking).
+Every push to `main` passes **6 GitHub Actions CI jobs** in [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
 
-### Running Pre-Push Checks Locally
-Run the exact quality gate locally before committing or pushing:
-```bash
-# Frontend checks
-cd frontend
-npm run lint
-npm run format:check
-npm run typecheck
-npm test -- --run
-npm run build
-cd ..
+| Suite / CI Job | Scope | Verified Result |
+|---|---|---|
+| **Backend: lint, migrations, tests** | `ruff check`, `ruff format --check`, `alembic check` (zero schema drift), real PostgreSQL 17 integration & concurrency tests | **253 passed** |
+| **Frontend: lint, typecheck, tests, build** | `eslint .`, `prettier --check .`, `tsc -b --noEmit`, Vitest unit/component/XSS/axe suite, Vite production build | **80 passed** |
+| **Playwright E2E (local)** | Single-worker Chromium flows (`npm run test:e2e`, `frontend/e2e/`) against live FastAPI + PostgreSQL | **3 passed** |
+| **SDK: lint and tests** | `kestrel-client` transport, retry, queue, and extractor unit tests + Ruff | **20 passed** |
+| **Examples: lint and tests** | Offline contract tests against real `openai`, `ollama`, and `google-genai` response classes + Ruff | **6 passed** |
+| **Secret scan & Dependency audit (advisory)** | `scripts/secret_scan.py`, Gitleaks commit-history scan, `pip-audit`, plus local `npm audit --audit-level=high` (`0` vulnerabilities) | **Clean** |
 
-# Backend checks
-cd backend
-uv run ruff check .
-uv run ruff format --check .
-uv run alembic upgrade head
-uv run alembic check
-uv run pytest -ra
-cd ..
+---
 
-# Repository secret scan
-python scripts/secret_scan.py
-```
+## Documentation Index
 
-## Local Development
-
-### Prerequisites
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows with WSL 2 backend)
-- [Python 3.13](https://www.python.org/)
-- [`uv`](https://docs.astral.sh/uv/) package and tool manager
-
-### Starting the Database
-1. Copy the environment template to create your local `.env`:
-   ```bash
-   cp .env.example .env
-   ```
-2. In `.env`, set a strong local `POSTGRES_PASSWORD`.
-3. Start PostgreSQL in the background:
-   ```bash
-   docker compose up -d
-   ```
-4. Verify container health:
-   ```bash
-   docker compose ps
-   ```
-5. Stop containers while preserving database data:
-   ```bash
-   docker compose down
-   ```
-   > [!WARNING]
-   > Running `docker compose down -v` removes the named volume and **permanently deletes** all local database data.
-
-### Database Migrations
-1. Apply migrations to the local PostgreSQL database:
-   ```bash
-   cd backend
-   uv run alembic upgrade head
-   ```
-2. Verify migration state and check for schema drift:
-   ```bash
-   uv run alembic current
-   uv run alembic check
-   ```
-
-### Running the Backend API
-1. Ensure the PostgreSQL container is running (`docker compose up -d`).
-2. Navigate to the backend directory:
-   ```bash
-   cd backend
-   ```
-3. Install dependencies using uv:
-   ```bash
-   uv sync
-   ```
-4. Start the development server:
-   ```bash
-   uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
-   ```
-5. Run tests:
-   ```bash
-   uv run pytest -v
-   ```
+- [`docs/PRD.md`](docs/PRD.md) — Product requirements and role definitions
+- [`docs/UI_SPEC.md`](docs/UI_SPEC.md) — Design tokens, WCAG contrast ratios, and chart rules
+- [`docs/DATABASE_SCHEMA.md`](docs/DATABASE_SCHEMA.md) — Relational schema catalog & ERD (12 tables)
+- [`docs/AUDIT_ACTIONS.md`](docs/AUDIT_ACTIONS.md) — Recorded audit events and detail schemas
+- [`docs/ROADMAP.md`](docs/ROADMAP.md) · [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) · [`docs/IMPLEMENTATION_LOG.md`](docs/IMPLEMENTATION_LOG.md)

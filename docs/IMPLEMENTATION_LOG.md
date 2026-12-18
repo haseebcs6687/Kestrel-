@@ -1,5 +1,17 @@
 # Implementation Log — Kestrel AI Control Center
 
+## 2026-12-19 — Milestone 19: Portfolio README, Engineering Case Study & Demo Script
+
+### Objectives
+- Part 1 — Portfolio & Presentation Docs (`README.md`, `docs/CASE_STUDY.md`, `docs/DEMO_SCRIPT.md`):
+  - Polished root `README.md` with accurate CI badge, zero-prompt/response telemetry pitch, verified 10-area capability matrix, architecture topology diagram & stack table, local/monitoring/prod quickstarts, and exact verified suite counts (`253` backend pytest, `80` frontend Vitest, `3` Playwright E2E, `20` SDK pytest, `6` examples pytest, `6` CI jobs).
+  - Authored `docs/CASE_STUDY.md` capturing Kestrel's design constraints, six core ADR pillars (`ADR-020..053`), security model highlights (`docs/SECURITY.md`), empirically measured Tier 1/Tier 2 PostgreSQL benchmarks (`docs/PERFORMANCE.md`), and CI/security verification summary.
+  - Authored `docs/DEMO_SCRIPT.md` with a structured 3–5 minute live portfolio walkthrough covering auth cookie hygiene, analytics & `Decimal` cost controls, one-time API key reveal + `kestrel-client`, Fernet provider checks + worker alerts, and `compose.prod.yaml`.
+- Part 2 — Final Docs Sync (`docs/`):
+  - Updated `PROJECT_STATUS.md`, `ROADMAP.md`, `TODO.md`, `PROJECT_CONTEXT.md`, and `IMPLEMENTATION_LOG.md` to mark M19 complete while noting optional future work (`M9c` author RAG app instrumentation and live cloud deployment / edge rate limiting upon approval).
+
+---
+
 ## 2026-12-18 — Milestone 18: Production Docker, Nginx & Deployment Runbook
 
 ### Objectives
