@@ -1,0 +1,45 @@
+# Render Blueprint for Kestrel AI Control Center FastAPI backend (free tier).
+# Notes:
+# - Omitted background worker (`python -m app.worker`): Render's free plan allows a single
+#   web service. Use on-demand `POST /api/v1/providers/{id}/check` and
+#   `POST /api/v1/alerts/evaluate` (or an external cron hitting them) when running free tier.
+# - `backend/app/core/config.py` reads discrete POSTGRES_* vars (not a single DATABASE_URL)
+#   and does not implement CORS_ALLOWED_ORIGINS because Vercel `/api/*` rewrites keep the
+#   frontend and backend on a single browser origin (no cross-origin CORS headers required).
+
+services:
+  - type: web
+    name: kestrel-api
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: APP_ENV
+        value: prod
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: REGISTRATION_ENABLED
+        value: "false"
+      - key: PGSSLMODE
+        value: require
+      - key: POSTGRES_PORT
+        value: "5432"
+      - key: POSTGRES_HOST
+        sync: false
+      - key: POSTGRES_USER
+        sync: false
+      - key: POSTGRES_PASSWORD
+        sync: false
+      - key: POSTGRES_DB
+        sync: false
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: PROVIDER_CREDENTIALS_KEY
+        sync: false
+      - key: METRICS_AUTH_TOKEN
+        sync: false

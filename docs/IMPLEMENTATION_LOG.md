@@ -1,5 +1,15 @@
 # Implementation Log — Kestrel AI Control Center
 
+## 2026-12-19 — Milestone 20: Free-Tier Cloud Deployment Config (`render.yaml`, `vercel.json`)
+
+### Objectives
+- Cloud Blueprint & Edge Config (`render.yaml`, `frontend/vercel.json`, `docs/`):
+  - Added [`render.yaml`](../render.yaml) (Render free-tier Docker Blueprint for `kestrel-api` targeting `backend/Dockerfile`, `/health` check, `PORT=8000`, `PGSSLMODE=require`, and `sync: false` secrets for discrete `POSTGRES_*` keys, `JWT_SECRET_KEY`, `PROVIDER_CREDENTIALS_KEY`, and `METRICS_AUTH_TOKEN`, noting `app.worker` omission on free tier and why `DATABASE_URL` / `CORS_ALLOWED_ORIGINS` are unused by `Settings`).
+  - Added [`frontend/vercel.json`](../frontend/vercel.json) with SPA fallback rewrite to `/index.html` and security headers (`X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`), keeping `/api/*` free of fake placeholder URLs.
+  - Updated `docs/DEPLOYMENT.md` (Section 7 Neon + Render + Vercel deployment checklist + `/api/:path*` rewrite snippet), `docs/PROJECT_STATUS.md`, and `docs/IMPLEMENTATION_LOG.md`.
+
+---
+
 ## 2026-12-19 — Milestone 19: Portfolio README, Engineering Case Study & Demo Script
 
 ### Objectives

@@ -131,3 +131,36 @@ If deploying Kestrel publicly with zero monthly spend, container topology must f
 | **Neon** (Free Managed PostgreSQL) | External PostgreSQL 17 database (`sslmode=require`) | Free compute auto-suspends after inactivity (small wake latency), storage/compute-hour monthly cap; needs `api` + `worker` + `frontend` hosted elsewhere. | Strong zero-cost durable PostgreSQL option paired with an always-on free compute host or local VM. |
 | **Supabase** (Free Managed PostgreSQL) | External PostgreSQL database | 500 MB database cap and projects **pause after 7 days of inactivity** on the free tier; overbuilt if you only need raw Postgres for Kestrel. | Viable alternative Postgres DB if kept active daily; Neon is lighter for pure SQLAlchemy usage. |
 | **Self-Hosted Oracle Cloud Always Free / Home Linux + Cloudflare Tunnel** | Full `compose.prod.yaml` (`postgres` + `api` + `worker` + `frontend` + Prometheus/Grafana) | Requires maintaining host OS updates or local uptime; Oracle Always Free ARM requires identity verification/availability. | Only truly zero-budget option that keeps PostgreSQL, `uvicorn`, and `app.worker` running continuously 24/7 without cold starts or DB expiry. |
+
+---
+
+## 7. Neon + Render + Vercel Free-Tier Deployment Checklist
+
+Infrastructure blueprints ([`render.yaml`](../render.yaml) and [`frontend/vercel.json`](../frontend/vercel.json)) are prepared for a zero-budget split deployment when approved:
+
+1. **Neon (PostgreSQL 17)**:
+   - Provision a free Neon database and record the discrete connection parameters (`POSTGRES_HOST`, `POSTGRES_PORT=5432`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`).
+   - Run initial migrations against Neon (`PGSSLMODE=require`, `POSTGRES_*` set transiently in your shell: `cd backend && uv run alembic upgrade head`).
+2. **Render (`render.yaml`, Free Web Service)**:
+   - Deploy from [`render.yaml`](../render.yaml) (`runtime: docker`, `backend/Dockerfile`, `healthCheckPath: /health`, `PORT=8000`).
+   - Populate all `sync: false` secrets in the Render dashboard (`POSTGRES_HOST`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `JWT_SECRET_KEY`, `PROVIDER_CREDENTIALS_KEY`, `METRICS_AUTH_TOKEN`).
+   - *Config notes*: `backend/app/core/config.py` reads discrete `POSTGRES_*` fields (+ `PGSSLMODE=require`) rather than `DATABASE_URL`, and does not define `CORS_ALLOWED_ORIGINS` (browser traffic stays single-origin through Vercel `/api/*` rewrites so `HttpOnly`, `SameSite=Strict` cookies work cleanly). Because Render's free tier runs one web service, `app.worker` is omitted—trigger checks on demand via `POST /api/v1/providers/{id}/check` and `POST /api/v1/alerts/evaluate`.
+   - Set `REGISTRATION_ENABLED=true` temporarily to register your initial admin account, then revert it to `false`.
+3. **Vercel (`frontend/vercel.json`, Static Vite SPA)**:
+   - Import the repository with **Root Directory** `frontend` (Vite preset; leave `VITE_API_BASE_URL` unset/empty).
+   - Once Render assigns your live URL (`https://<your-render-service>.onrender.com`), add the `/api/:path*` proxy rewrite **above** `"/(.*)" -> "/index.html"` in [`frontend/vercel.json`](../frontend/vercel.json):
+     ```json
+     {
+       "rewrites": [
+         {
+           "source": "/api/:path*",
+           "destination": "https://<your-render-service>.onrender.com/api/:path*"
+         },
+         {
+           "source": "/(.*)",
+           "destination": "/index.html"
+         }
+       ]
+     }
+     ```
+   - Verify `/health`, auth reload persistence (`kestrel_refresh` cookie via Vercel same-origin rewrite), and response security headers (`X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`).
