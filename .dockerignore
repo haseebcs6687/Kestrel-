@@ -1,0 +1,21 @@
+# Exclude local tooling, secrets, and non-runtime artifacts from root Docker build context
+.git/
+.github/
+.env
+.env.*
+!.env.example
+docs/
+sdk/
+examples/
+scripts/
+**/.venv/
+**/node_modules/
+**/dist/
+**/__pycache__/
+**/.pytest_cache/
+**/.ruff_cache/
+**/playwright-report/
+**/test-results/
+*.log
+*.sqlite
+*.db

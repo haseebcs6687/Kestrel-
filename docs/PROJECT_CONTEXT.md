@@ -27,9 +27,10 @@
   - Milestone 15: Admin & settings pages (lazy `/users`, `/audit`, `/settings`, zero-probe admin gating on `/users` & `/audit`, password input clearing on user create/reset & `/change-password`, server + client audit filtering & XSS-safe JSON rendering, sidebar RBAC nav, and 80 Vitest tests) (Tag: `m15-admin-pages`).
   - Milestone 16: Prometheus operational metrics & Compose monitoring profile (`prometheus-client`, low-cardinality `KESTREL_REGISTRY` & unversioned `GET /metrics` with optional `METRICS_AUTH_TOKEN`, recursive route template normalization, `ADR-053`, `infra/monitoring/` Prometheus + Grafana provisioning, optional `monitoring` Compose profile, and 253 backend tests) (Tag: `m16-monitoring`).
   - Milestone 17: Playwright E2E suite & security review (`@playwright/test` Chromium suite under `frontend/e2e/` via `npm run test:e2e` — 3 live E2E flows covering register/reload/logout, one-time API key creation/reveal + model price creation, and multi-route navigation smoke with dark desktop/mobile screenshots; `docs/SECURITY.md` Section 11 Threat Model checklist; read-only `npm audit --audit-level=high` with 0 vulnerabilities) (Tag: `m17-e2e-security`).
-- **Current Milestone**: Milestone 17 complete (Milestone 9c author RAG instrumentation remains ON HOLD pending RAG app path).
+  - Milestone 18: Production packaging & deployment runbook (multi-stage `backend/Dockerfile` & `frontend/Dockerfile`, single-origin `infra/nginx/default.conf`, `compose.prod.yaml` with non-root API/worker/Nginx/Postgres, `scripts/backup_postgres.{ps1,sh}`, and `docs/DEPLOYMENT.md` covering migrations, TLS termination, backups, and free-hosting comparison) (Tag: `m18-deploy-prep`).
+- **Current Milestone**: Milestone 18 complete (Milestone 9c author RAG instrumentation remains ON HOLD pending RAG app path; live cloud rollout awaits user approval).
 - **Known Bugs**: None.
-- **Next Action**: Milestone 18 (Rate limiting, edge hardening & production packaging) — or Milestone 9c once RAG app path/provider details are supplied.
+- **Next Action**: Milestone 19 (Edge rate limiting / live cloud rollout upon user approval) — or Milestone 9c once RAG app path/provider details are supplied.
 
 ## Development Workflow
 - **Direct-to-Main**: Development proceeds directly on branch `main` using Conventional Commits. No feature branch overhead or pull request delays for solo implementation.

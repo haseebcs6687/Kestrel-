@@ -1,5 +1,19 @@
 # Implementation Log — Kestrel AI Control Center
 
+## 2026-12-18 — Milestone 18: Production Docker, Nginx & Deployment Runbook
+
+### Objectives
+- Part 1 — Production Containers, Nginx Proxy & Orchestration (`backend/Dockerfile`, `frontend/Dockerfile`, `infra/nginx/default.conf`, `compose.prod.yaml`, `.dockerignore`):
+  - Added multi-stage `backend/Dockerfile` (Python 3.13 + `uv --frozen --no-dev --no-editable`, non-root `kestrel` UID 10001 user serving `uvicorn app.main:app` or overridden `python -m app.worker`) and `frontend/Dockerfile` (`node:24-slim` build -> `nginx:1.27-alpine`), plus `.dockerignore` files excluding `.venv`, `node_modules`, `.git`, and `.env*`.
+  - Created `infra/nginx/default.conf` single-origin reverse proxy (SPA `try_files` fallback on `/`, `/api/` + `/health` + `/health/ready` proxied to `api:8000`, `/metrics` blocked with `404` on public proxy, strict `script-src 'self'` CSP & baseline security headers, 1 MB API body limit, no CORS needed).
+  - Created `compose.prod.yaml` (`kestrel-prod`: `postgres:17`, `api`, `worker`, `frontend` with healthchecks and fail-closed env var interpolation; zero hardcoded passwords); verified syntax via `docker compose --env-file NUL -f compose.prod.yaml config --quiet` using inline placeholder env vars only.
+- Part 2 & Part 3 — Backup Scripts, Runbook & Documentation (`scripts/backup_postgres.{ps1,sh}`, `docs/DEPLOYMENT.md`, `docs/`):
+  - Created `scripts/backup_postgres.ps1` and `scripts/backup_postgres.sh` (custom-format `pg_dump` outside git with explicit repo-tree write guard; verified `.ps1` dump + `pg_restore --list` exit `0` against `kestrel_test` and verified repo-path refusal).
+  - Authored `docs/DEPLOYMENT.md` covering `compose.prod.yaml` execution, required production env vars, `alembic upgrade head` run step, backup/restore verification, Caddy/proxy HTTPS termination, and zero-budget free-hosting comparison (noting live deployment awaits user approval).
+  - Updated `PROJECT_STATUS.md`, `ROADMAP.md`, `TODO.md`, `PROJECT_CONTEXT.md`, and `IMPLEMENTATION_LOG.md`.
+
+---
+
 ## 2026-12-18 — Milestone 17: Playwright E2E Suite & Security Review
 
 ### Objectives
