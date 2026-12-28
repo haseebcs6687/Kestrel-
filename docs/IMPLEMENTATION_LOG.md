@@ -1,5 +1,12 @@
 # Implementation Log — Kestrel AI Control Center
 
+## 2026-12-29 — API hosting moved to Vercel
+
+- Render asked for a payment card, so the demo API is configured as a second Vercel project (`backend/vercel.json`, `[tool.vercel]`, `.python-version`).
+- Verified locally: backend 266 passed; the app starts and serves `/health` from a runtime-only install. Not yet deployed.
+
+---
+
 ## 2026-12-29 — Preparing the public demo deployment
 
 - The session check now waits 75 s (was 15 s) and explains the delay, so a sleeping free-tier API is not reported as unreachable.
