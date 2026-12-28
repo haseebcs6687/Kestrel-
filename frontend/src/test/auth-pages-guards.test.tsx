@@ -316,11 +316,13 @@ describe("Route guards, safeNextPath, Login/Register pages, UserMenu, and access
     );
     expect(document.activeElement).toBe(trigger);
 
-    // Reopen and sign out -> goes to /login
+    // Reopen and sign out -> goes to a plain /login, so the next person to sign in on this
+    // browser is not sent to the page the previous user was on.
     await user.click(trigger);
     await user.click(screen.getByRole("menuitem", { name: "Sign out" }));
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/login");
+    expect(router.state.location.search).toBe("");
   });
 
   it("handles RegisterPage 422 field errors and fallback notice when auto-login fails", async () => {

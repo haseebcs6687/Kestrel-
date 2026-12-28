@@ -43,7 +43,7 @@ function ServerUnavailableScreen({ onRetry }: { onRetry: () => void }) {
 }
 
 export function RequireAuth() {
-  const { status, sessionExpired, retry } = useAuth();
+  const { status, sessionExpired, signedOut, retry } = useAuth();
   const location = useLocation();
 
   if (status === "loading") {
@@ -55,6 +55,10 @@ export function RequireAuth() {
   }
 
   if (status === "unauthenticated") {
+    // This guard re-renders before the sign-out handler navigates, so it must not add ?next= here.
+    if (signedOut) {
+      return <Navigate to="/login" replace />;
+    }
     if (sessionExpired) {
       return <Navigate to="/login?reason=expired" replace />;
     }
