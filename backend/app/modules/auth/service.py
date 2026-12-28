@@ -187,6 +187,41 @@ def authenticate(
     return user
 
 
+def is_demo_viewer(user: User, settings: Settings) -> bool:
+    """Whether this is the shared read-only account configured for the public demo."""
+    return settings.demo_viewer_email is not None and user.email == settings.demo_viewer_email
+
+
+def authenticate_demo_viewer(db: Session, *, settings: Settings) -> User | None:
+    """Return the configured demo account, only if it is an active viewer of a demo workspace.
+
+    Both checks matter: a misconfigured address must never hand out an admin or a real workspace.
+    """
+    if settings.demo_viewer_email is None:
+        return None
+    user = get_user_by_email(db, settings.demo_viewer_email)
+    if (
+        user is None
+        or not user.is_active
+        or user.role != Role.VIEWER.value
+        or not user.workspace.slug.startswith("demo-")
+    ):
+        return None
+
+    user.last_login_at = datetime.now(UTC)
+    audit_service.record(
+        db,
+        workspace_id=user.workspace_id,
+        action="auth.login",
+        actor_type="user",
+        actor_user_id=user.id,
+        target_type="user",
+        target_id=str(user.id),
+    )
+    db.flush()
+    return user
+
+
 def change_password(
     db: Session,
     *,

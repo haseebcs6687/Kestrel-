@@ -192,7 +192,8 @@ describe("Route guards, safeNextPath, Login/Register pages, UserMenu, and access
     resolveLogin(jsonResponse({ detail: "Bad creds" }, 401));
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Invalid email or password.");
-    expect(document.activeElement).toBe(alert);
+    // Focus moves in an effect, which can run after the alert first appears.
+    await waitFor(() => expect(document.activeElement).toBe(alert));
     expect((emailInput as HTMLInputElement).value).toBe("admin@example.com");
     expect((passwordInput as HTMLInputElement).value).toBe("");
 
@@ -373,5 +374,41 @@ describe("Route guards, safeNextPath, Login/Register pages, UserMenu, and access
     await user.click(screen.getByRole("button", { name: "Create account" }));
     expect(await screen.findByText("Account created. Please sign in.")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/login");
+  });
+
+  it("offers the read-only demo only when the build enables it, and signs in through it", async () => {
+    const user = userEvent.setup();
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        calls.push(url);
+        if (url.endsWith("/api/v1/auth/refresh")) return jsonResponse({ detail: "no" }, 401);
+        if (url.endsWith("/api/v1/auth/demo-login")) {
+          return jsonResponse({ access_token: "demo_tok", token_type: "bearer", expires_in: 900 });
+        }
+        if (url.endsWith("/api/v1/auth/me")) {
+          return jsonResponse({ ...SAMPLE_ME, role: "viewer" });
+        }
+        return jsonResponse({}, 404);
+      }),
+    );
+
+    const first = renderAppAt(["/login"]);
+    await screen.findByRole("heading", { name: "Sign in" });
+    expect(screen.queryByRole("button", { name: "View live demo" })).not.toBeInTheDocument();
+    first.unmount();
+
+    vi.stubEnv("VITE_DEMO_LOGIN", "true");
+    try {
+      const { router } = renderAppAt(["/login"]);
+      await user.click(await screen.findByRole("button", { name: "View live demo" }));
+      await waitFor(() => expect(router.state.location.pathname).toBe("/dashboard"));
+      expect(calls.some((url) => url.endsWith("/api/v1/auth/demo-login"))).toBe(true);
+      expect(calls.some((url) => url.endsWith("/api/v1/auth/login"))).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

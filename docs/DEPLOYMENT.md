@@ -32,6 +32,7 @@ Supply all required credentials through runtime secrets or an untracked environm
 | `PROVIDER_CREDENTIALS_KEY` | Yes (for worker / provider encryption) | Fernet URL-safe 32-byte base64 key (`python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`). |
 | `METRICS_AUTH_TOKEN` | Recommended | Bearer token protecting internal `GET /metrics` scraping (`python -c "import secrets; print(secrets.token_urlsafe(32))"`). |
 | `REGISTRATION_ENABLED` | Recommended (`false`) | Keep `true` only while bootstrapping the initial admin workspace, then switch to `false`. |
+| `DEMO_VIEWER_EMAIL` | Optional | Enables password-less, read-only demo sign-in for this seeded viewer. Leave unset when the deployment holds real data. |
 | `COOKIE_SECURE` | Recommended (`true`) | Ensures `kestrel_refresh` cookies require HTTPS when fronted by a TLS reverse proxy (set `false` only for plain `http://127.0.0.1` local smoke testing). |
 | `FRONTEND_HTTP_PORT` | Optional (`8080`) | Local loopback host port bound by Nginx (`127.0.0.1:<port>:80`). |
 

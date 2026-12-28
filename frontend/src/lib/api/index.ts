@@ -9,6 +9,7 @@ export {
 export {
   apiFetch,
   changePasswordRequest,
+  demoLoginRequest,
   fetchMeRequest,
   loginRequest,
   registerRequest,

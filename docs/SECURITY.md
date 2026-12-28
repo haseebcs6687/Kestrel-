@@ -150,7 +150,7 @@ Kestrel uses a shared-database, shared-schema multi-tenancy model isolated at th
 
 | Area | Current Status | Planned Mitigation | Milestone |
 |---|---|---|---|
-| **Rate Limiting & Ingest Body Limits** | Known gap; no rate limits or request body caps on `/auth/*`, `/users`, or `/ingest/events` | Application rate limits + Nginx `limit_req` and `client_max_body_size` before production | Milestone 15 / Deploy |
+| **Rate Limiting & Ingest Body Limits** | Known gap; no request body caps, and no rate limits on `/users` or `/ingest/events` | Application rate limits + Nginx `limit_req` and `client_max_body_size` before production | Milestone 15 / Deploy |
 | **Untrusted Telemetry Reporting** | Accepted trade-off; token counts, latency, and timestamps are client-reported and can be spoofed by anyone holding an active API key | Documented trust model; isolate keys per app and revoke compromised keys | Milestone 8 |
 | **Manual Key Rotation & No Scopes** | Accepted trade-off; rotation requires manually creating a new key and revoking the old one; keys have workspace-wide ingest scope only | Scoped keys / automated rotation hooks may be added post-MVP | Future Milestone |
 | **Idempotency Conflict Policy** | Accepted trade-off; first-write-wins (`ON CONFLICT DO NOTHING`) ignores mismatched payloads sharing an existing `idempotency_key` | Client SDK enforces unique UUID keys per logical LLM call | Milestone 8 |
@@ -172,7 +172,8 @@ Kestrel uses a shared-database, shared-schema multi-tenancy model isolated at th
 | **Analytics Query Rate Limiting** | Known gap; no per-user throttling on expensive multi-month analytics scans | Add per-user / IP sliding-window rate limits alongside API throttling | Milestone 15 / Future |
 | **In-Memory Access Token XSS Window** | Accepted trade-off; in-memory token is readable by script during page lifetime if XSS occurred | Strict `script-src 'self'` CSP at Nginx proxy + zero inline scripts (ADR-039) | Deploy / Nginx |
 | **Cross-Tab Logout Sync** | Known gap; signing out in one tab clears cookie immediately, other open tabs discover expiry on next API refresh | BroadcastChannel or storage-event logout notification | Future Milestone |
-| **Login Rate Limiting** | Known gap; no per-IP/account throttling on `/api/v1/auth/login` | Sliding-window rate limit + Nginx `limit_req` | Milestone 15 / Deploy |
+| **Login Rate Limiting** | **Partly resolved**; failed logins are limited to 5 per address and email and 30 per email in 15 minutes, demo sign-in to 30 per address per minute. Counts are in memory per process, and behind a proxy the address is the proxy's unless forwarded headers are trusted | Shared counter store and trusted-proxy configuration | Deploy |
+| **Read-Only Demo Sign-In** | Opt-in (`DEMO_VIEWER_EMAIL`), password-less. Limited to an active `viewer` in a `demo-` workspace; password change is refused for that account | Leave unset on deployments that hold real data | Deploy |
 | **Cross-Tab Refresh Race** | Mitigated via Web Locks (`navigator.locks`); fallback browsers without Web Locks retain small race risk | Web Locks active cleanly; short server rotation grace window optional later improvement | Milestone 10b / Future |
 | **Password Reset / Change UI** | **Resolved** (Milestone 15) | Self-service `/settings` password change & admin `/users` reset (inputs cleared immediately) | Milestone 15 |
 | **Secret Scanning** | **Resolved** (Milestone 6) | In-repo `scripts/secret_scan.py` pre-push gate + Gitleaks action in CI (ADR-029) | Milestone 6 |

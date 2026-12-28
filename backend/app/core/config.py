@@ -45,11 +45,21 @@ class Settings(BaseSettings):
     metrics_auth_token: SecretStr | None = None
     access_token_minutes: int = Field(default=15, ge=1, le=60)
     registration_enabled: bool = True
+    # Address of a read-only account that visitors may sign in to without a password.
+    demo_viewer_email: str | None = None
     refresh_token_days: int = Field(default=7, ge=1, le=30)
     cookie_secure: bool | None = None
     health_check_interval_seconds: int = Field(default=60, ge=5, le=86400)
     health_check_timeout_seconds: float = Field(default=5.0, ge=0.5, le=30.0)
     alert_evaluation_interval_seconds: int = Field(default=60, ge=5, le=86400)
+
+    @field_validator("demo_viewer_email", mode="before")
+    @classmethod
+    def normalize_demo_viewer_email(cls, v: object) -> object:
+        """Treat blank as unset and compare addresses the way they are stored."""
+        if isinstance(v, str):
+            return v.strip().lower() or None
+        return v
 
     @field_validator("provider_credentials_key", "metrics_auth_token", mode="before")
     @classmethod

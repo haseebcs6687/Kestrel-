@@ -20,10 +20,12 @@ from app.cli.seed_demo import (
 from app.core.config import Settings, get_settings
 from app.core.db import get_db, reset_db_connections
 from app.main import create_app
+from app.modules.alerts.models import Alert
 from app.modules.audit.models import AuditLog
 from app.modules.auth.models import Role, User
 from app.modules.auth.security import hash_password
 from app.modules.pricing.models import ModelPrice
+from app.modules.providers.models import ProviderConnection
 from app.modules.usage.models import UsageEvent
 from app.modules.workspaces.models import Workspace
 
@@ -430,3 +432,38 @@ def test_measure_analytics_endpoint_filter_validation() -> None:
         "cost_anomalies",
     ]
     assert measure_analytics._filter_targets(sample, None) == sample
+
+
+def test_seed_demo_adds_viewer_providers_and_real_alerts_and_reseeds_cleanly(
+    db_session: Session,
+) -> None:
+    """Reset has to clear alert rules and provider connections before their workspace."""
+    password = "DemoSeedPassword123!"
+    first = seed_demo(db_session, password=password, now=datetime.now(UTC))
+
+    def snapshot() -> tuple[list[str], int, set[str]]:
+        workspace = db_session.scalars(
+            select(Workspace).where(Workspace.slug == DEMO_WORKSPACE_SLUG)
+        ).one()
+        roles = sorted(
+            db_session.scalars(select(User.role).where(User.workspace_id == workspace.id))
+        )
+        providers = db_session.scalar(
+            select(func.count(ProviderConnection.id)).where(
+                ProviderConnection.workspace_id == workspace.id
+            )
+        )
+        statuses = set(
+            db_session.scalars(select(Alert.status).where(Alert.workspace_id == workspace.id))
+        )
+        return roles, providers or 0, statuses
+
+    assert snapshot() == (["admin", "viewer"], 3, {"firing", "resolved"})
+
+    again = seed_demo(db_session, password=password, now=datetime.now(UTC))
+    assert again.inserted_events == 0 or again.inserted_events < first.inserted_events
+    assert snapshot()[:2] == (["admin", "viewer"], 3)
+
+    refreshed = seed_demo(db_session, password=password, reset=True, now=datetime.now(UTC))
+    assert refreshed.reset_performed
+    assert snapshot() == (["admin", "viewer"], 3, {"firing", "resolved"})
