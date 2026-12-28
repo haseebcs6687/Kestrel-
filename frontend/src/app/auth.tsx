@@ -30,6 +30,8 @@ interface AuthContextValue {
   user: MeResponse | null;
   workspace: WorkspaceRead | null;
   sessionExpired: boolean;
+  /** True after an explicit sign-out, until the next sign-in. */
+  signedOut: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, workspaceName: string) => Promise<RegisterOutcome>;
   logout: () => Promise<void>;
@@ -81,6 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [user, setUser] = useState<MeResponse | null>(null);
   const [sessionExpired, setSessionExpired] = useState(false);
+  const [signedOut, setSignedOut] = useState(false);
 
   const applyBootstrap = useCallback(async () => {
     const result = await bootstrapSessionIdempotent();
@@ -121,6 +124,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const me = await fetchMeRequest();
         queryClient.clear();
         setSessionExpired(false);
+        setSignedOut(false);
         setUser(me);
         setStatus("authenticated");
       } catch (err) {
@@ -160,6 +164,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearAccessToken();
       queryClient.clear();
       setSessionExpired(false);
+      setSignedOut(true);
       setUser(null);
       setStatus("unauthenticated");
     }
@@ -181,6 +186,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         workspace: user?.workspace ?? null,
         sessionExpired,
+        signedOut,
         login,
         register,
         logout,

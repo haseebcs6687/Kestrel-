@@ -16,14 +16,15 @@ from app.core.config import (
 )
 
 
-def test_settings_load_from_environment() -> None:
+def test_settings_load_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify settings correctly load database parameters from environment or root .env."""
+    monkeypatch.setenv("POSTGRES_PORT", "6543")
     get_settings.cache_clear()
     settings = get_settings()
     assert settings.postgres_user == "kestrel"
     assert settings.postgres_db == "kestrel"
     assert settings.postgres_host == "127.0.0.1"
-    assert settings.postgres_port == 5432
+    assert settings.postgres_port == 6543
     assert settings.access_token_minutes == 15
     assert settings.registration_enabled is True
     assert len(settings.jwt_secret_key.get_secret_value()) >= 32
