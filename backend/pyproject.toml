@@ -28,6 +28,10 @@ dev = [
     "kestrel-client",
 ]
 
+# Vercel serves the API as a Python function; see docs/DEPLOYMENT.md.
+[tool.vercel]
+entrypoint = "app.main:app"
+
 [tool.uv.sources]
 kestrel-client = { path = "../sdk/python", editable = true }
 
