@@ -1,5 +1,14 @@
 # Implementation Log — Kestrel AI Control Center
 
+## 2026-12-29 — Fixes: Backfill Query Plan, Sign-Out Redirect, E2E in CI
+
+- **Cost backfill could run for minutes.** The `UPDATE` joined `usage_events` to itself through a CTE. With stale planner statistics PostgreSQL chose a nested loop of batch × batch rows. The statement now reads `usage_events` once and joins only `model_prices`. A regression test checks the query plan. On a Windows development machine the 50k-row test went from 425 s to 20 s.
+- **Sign-out led to `/login?next=…`.** The route guard re-rendered before the sign-out handler navigated, so the next person to sign in could be sent to the previous user's page.
+- **E2E suite failed 3/3 and was not in CI.** Fixed stale selectors (controls added after the suite was written share their names), ignored only the expected `401` from the signed-out refresh probe, and added the `e2e` CI job.
+- **`test_settings_load_from_environment` assumed port 5432.** It now sets the port it asserts.
+
+---
+
 ## 2026-12-19 — Milestone 20: Free-Tier Cloud Deployment Config (`render.yaml`, `vercel.json`)
 
 ### Objectives

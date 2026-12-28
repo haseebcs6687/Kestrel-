@@ -93,16 +93,25 @@ Open `http://127.0.0.1:5173`. See [`docs/REAL_DATA_GUIDE.md`](docs/REAL_DATA_GUI
 
 ## Verification & CI Quality Gate
 
-Every push to `main` passes **6 GitHub Actions CI jobs** in [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
+Every push to `main` runs **7 GitHub Actions CI jobs** in [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
 
 | Suite / CI Job | Scope | Verified Result |
 |---|---|---|
-| **Backend: lint, migrations, tests** | `ruff check`, `ruff format --check`, `alembic check` (zero schema drift), real PostgreSQL 17 integration & concurrency tests | **253 passed** |
+| **Backend: lint, migrations, tests** | `ruff check`, `ruff format --check`, `alembic check` (zero schema drift), real PostgreSQL 17 integration & concurrency tests | **254 passed** |
 | **Frontend: lint, typecheck, tests, build** | `eslint .`, `prettier --check .`, `tsc -b --noEmit`, Vitest unit/component/XSS/axe suite, Vite production build | **80 passed** |
-| **Playwright E2E (local)** | Single-worker Chromium flows (`npm run test:e2e`, `frontend/e2e/`) against live FastAPI + PostgreSQL | **3 passed** |
+| **E2E: Playwright against API and SPA** | Single-worker Chromium flows (`npm run test:e2e`, `frontend/e2e/`) against live FastAPI + PostgreSQL | **3 passed** |
 | **SDK: lint and tests** | `kestrel-client` transport, retry, queue, and extractor unit tests + Ruff | **20 passed** |
 | **Examples: lint and tests** | Offline contract tests against real `openai`, `ollama`, and `google-genai` response classes + Ruff | **6 passed** |
 | **Secret scan & Dependency audit (advisory)** | `scripts/secret_scan.py`, Gitleaks commit-history scan, `pip-audit`, plus local `npm audit --audit-level=high` (`0` vulnerabilities) | **Clean** |
+
+---
+
+## Known Limitations
+
+- There is no public live demo yet; deployment configs exist but have not been activated.
+- Kestrel has no rate limiting of its own, including on login. Add it at the edge before exposing it publicly.
+- The only browser tested end to end is Chromium.
+- The free-tier blueprint (`render.yaml`) has no background worker, so provider probes and alert evaluation run only on demand there.
 
 ---
 
