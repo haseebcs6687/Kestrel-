@@ -18,7 +18,8 @@ def get_engine() -> Engine:
     global _engine
     if _engine is None:
         settings = get_settings()
-        connect_args: dict[str, Any] = {"connect_timeout": 2}
+        # Serverless Postgres suspends when idle and can take several seconds to accept again.
+        connect_args: dict[str, Any] = {"connect_timeout": 10}
         _engine = create_engine(
             settings.get_database_url(),
             pool_pre_ping=True,

@@ -4,7 +4,8 @@ import type { TokenResponse } from "@/lib/types";
 
 export const CSRF_HEADER_NAME = "X-Kestrel-Client";
 export const CSRF_HEADER_VALUE = "web";
-export const REFRESH_TIMEOUT_MS = 15_000;
+// Long enough for a sleeping free-tier server to wake up on the first visit.
+export const REFRESH_TIMEOUT_MS = 75_000;
 const REFRESH_LOCK_NAME = "kestrel-session-refresh";
 
 let inflightRefresh: Promise<string | null> | null = null;

@@ -25,8 +25,10 @@ services:
         value: "true"
       - key: REGISTRATION_ENABLED
         value: "false"
+      # Password-less, read-only sign-in for the seeded demo viewer. Remove if the
+      # deployment holds real data.
       - key: DEMO_VIEWER_EMAIL
-        sync: false
+        value: demo-viewer@example.com
       - key: PGSSLMODE
         value: require
       - key: POSTGRES_PORT
@@ -40,8 +42,8 @@ services:
       - key: POSTGRES_DB
         sync: false
       - key: JWT_SECRET_KEY
-        sync: false
-      - key: PROVIDER_CREDENTIALS_KEY
-        sync: false
+        generateValue: true
+      # Without a token /metrics would be public.
       - key: METRICS_AUTH_TOKEN
-        sync: false
+        generateValue: true
+      # PROVIDER_CREDENTIALS_KEY (a Fernet key) is only needed to store real provider API keys.

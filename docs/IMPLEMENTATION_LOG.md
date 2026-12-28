@@ -1,5 +1,16 @@
 # Implementation Log — Kestrel AI Control Center
 
+## 2026-12-29 — Preparing the public demo deployment
+
+- The session check now waits 75 s (was 15 s) and explains the delay, so a sleeping free-tier API is not reported as unreachable.
+- Database connect timeout raised from 2 s to 10 s for serverless Postgres wake-up.
+- `render.yaml` generates the JWT and metrics tokens and enables the demo viewer.
+- New `demo-data.yml` workflow migrates and re-seeds the demo database (off until `DEMO_DEPLOYMENT=true`).
+- CI now builds the API image and checks `/health`.
+- Verified locally: backend 265 passed, frontend 82 passed, migrate + `seed_demo --refresh` twice on an empty database. Nothing is deployed yet.
+
+---
+
 ## 2026-12-29 — Read-only demo mode and sign-in rate limiting
 
 - Added opt-in password-less sign-in for a seeded `viewer` (`POST /api/v1/auth/demo-login`, `DEMO_VIEWER_EMAIL`, `VITE_DEMO_LOGIN`); password change is refused for that account.

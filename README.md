@@ -124,7 +124,7 @@ Every push to `main` runs **7 GitHub Actions CI jobs** in [`.github/workflows/ci
 | Suite / CI Job | Scope | Verified Result |
 |---|---|---|
 | **Backend: lint, migrations, tests** | `ruff check`, `ruff format --check`, `alembic check` (zero schema drift), real PostgreSQL 17 integration & concurrency tests | **265 passed** |
-| **Frontend: lint, typecheck, tests, build** | `eslint .`, `prettier --check .`, `tsc -b --noEmit`, Vitest unit/component/XSS/axe suite, Vite production build | **81 passed** |
+| **Frontend: lint, typecheck, tests, build** | `eslint .`, `prettier --check .`, `tsc -b --noEmit`, Vitest unit/component/XSS/axe suite, Vite production build | **82 passed** |
 | **E2E: Playwright against API and SPA** | Single-worker Chromium flows (`npm run test:e2e`, `frontend/e2e/`) against live FastAPI + PostgreSQL | **3 passed** |
 | **SDK: lint and tests** | `kestrel-client` transport, retry, queue, and extractor unit tests + Ruff | **20 passed** |
 | **Examples: lint and tests** | Offline contract tests against real `openai`, `ollama`, and `google-genai` response classes + Ruff | **6 passed** |
