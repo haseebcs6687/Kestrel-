@@ -1,4 +1,5 @@
 import { WifiOff } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Navigate, Outlet, useLocation, useSearchParams } from "react-router";
 import { useAuth } from "@/app/auth";
 import { safeNextPath } from "@/app/redirect";
@@ -6,7 +7,16 @@ import { Skeleton } from "@/components/common/Skeleton";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
+const SLOW_SERVER_HINT_MS = 5_000;
+
 function SessionLoadingScreen() {
+  const [slow, setSlow] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), SLOW_SERVER_HINT_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   return (
     <main
       className="flex min-h-screen items-center justify-center bg-background p-6"
@@ -16,6 +26,11 @@ function SessionLoadingScreen() {
         <span className="sr-only">Checking session…</span>
         <Skeleton className="h-8 w-36" />
         <Skeleton className="h-32 w-full" />
+        {slow && (
+          <p className="text-center text-sm text-muted-foreground">
+            Still connecting. A sleeping server can take up to a minute to wake up.
+          </p>
+        )}
       </div>
     </main>
   );

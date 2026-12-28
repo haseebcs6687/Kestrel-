@@ -79,6 +79,16 @@ jobs:
       - name: Run test suite
         run: uv run pytest -ra
 
+      - name: Build the API image and check that it starts
+        run: |
+          docker build -t kestrel-api:ci .
+          docker run -d --name api -p 8010:8000 \
+            -e APP_ENV=prod -e JWT_SECRET_KEY \
+            -e POSTGRES_USER=unused -e POSTGRES_PASSWORD=unused -e POSTGRES_DB=unused \
+            kestrel-api:ci
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8010/health \
+            || { docker logs api; exit 1; }
+
   secrets:
     name: "Secret scan"
     runs-on: ubuntu-latest

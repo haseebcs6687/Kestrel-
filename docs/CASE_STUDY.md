@@ -66,7 +66,7 @@ Measured empirically on PostgreSQL 17 (`postgres:17` inside Docker on Windows 11
 ## 5. Quality & Verification Summary
 
 - **Backend (`backend/`)**: **265 passed** on live PostgreSQL 17 (including schema migrations `0001`–`0007`, concurrency row-lock tests, cross-tenant `404` tests, pricing arithmetic, alerts lifecycle, Prometheus metrics, and SDK wire-contract verification).
-- **Frontend (`frontend/`)**: **81 passed** Vitest unit/component/XSS/axe-accessibility tests + ESLint + Prettier + TypeScript strict build; lazy-loaded route chunks keep initial entry JS compact.
+- **Frontend (`frontend/`)**: **82 passed** Vitest unit/component/XSS/axe-accessibility tests + ESLint + Prettier + TypeScript strict build; lazy-loaded route chunks keep initial entry JS compact.
 - **End-to-End (`frontend/e2e/`)**: **3 passed** single-worker Chromium Playwright specs covering registration/reload cookie persistence/logout, one-time API key creation/reveal + pricing setup, and multi-page authenticated navigation smoke (`0` console/page/5xx errors).
 - **SDK & Real-Provider Examples (`sdk/python/`, `examples/`)**: **20 passed** SDK tests + **6 passed** offline contract tests against real `openai`, `ollama`, and `google-genai` response classes.
 - **Security & CI**: 7 GitHub Actions jobs run on every `main` push and pull request (`scripts/secret_scan.py`, Gitleaks commit-history scan, `pip-audit`, plus local `npm audit --audit-level=high` returning **0 vulnerabilities**).

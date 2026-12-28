@@ -1,0 +1,65 @@
+# Migrates the public demo database and re-seeds it, so the sample data ends today.
+# Does nothing until the repository variable DEMO_DEPLOYMENT is "true". See docs/DEPLOYMENT.md.
+# The demo workspace is deleted and rebuilt on every run: never point this at real data.
+name: Demo data
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *"
+  push:
+    branches:
+      - main
+    paths:
+      - "backend/migrations/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-data
+
+jobs:
+  seed:
+    name: Migrate and seed the demo database
+    if: vars.DEMO_DEPLOYMENT == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: backend
+
+    env:
+      APP_ENV: dev
+      PGSSLMODE: require
+      POSTGRES_HOST: ${{ secrets.DEMO_POSTGRES_HOST }}
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${{ secrets.DEMO_POSTGRES_USER }}
+      POSTGRES_PASSWORD: ${{ secrets.DEMO_POSTGRES_PASSWORD }}
+      POSTGRES_DB: ${{ secrets.DEMO_POSTGRES_DB }}
+      KESTREL_DEMO_PASSWORD: ${{ secrets.DEMO_ADMIN_PASSWORD }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: "backend/uv.lock"
+
+      - name: Install dependencies
+        run: uv sync --locked --no-dev
+
+      # Settings require a signing key; the seeder never signs anything with it.
+      - name: Generate a throwaway JWT key
+        run: |
+          python3 -c "import os, secrets; key = secrets.token_urlsafe(48); print(f'::add-mask::{key}'); open(os.environ['GITHUB_ENV'], 'a').write(f'JWT_SECRET_KEY={key}\n')"
+
+      - name: Apply migrations
+        run: uv run --no-dev alembic upgrade head
+
+      - name: Re-seed the demo workspace
+        run: uv run --no-dev python -m app.cli.seed_demo --refresh --confirm

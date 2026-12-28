@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -409,6 +409,38 @@ describe("Route guards, safeNextPath, Login/Register pages, UserMenu, and access
       expect(calls.some((url) => url.endsWith("/api/v1/auth/login"))).toBe(false);
     } finally {
       vi.unstubAllEnvs();
+    }
+  });
+
+  it("explains the wait when the server is slow to answer the first request", async () => {
+    vi.useFakeTimers();
+    try {
+      // Never answers, and rejects when aborted, the way a real fetch does.
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(
+          (_input: RequestInfo | URL, init?: RequestInit) =>
+            new Promise<Response>((_resolve, reject) => {
+              init?.signal?.addEventListener("abort", () =>
+                reject(new DOMException("Aborted", "AbortError")),
+              );
+            }),
+        ),
+      );
+      const hint = /A sleeping server can take up to a minute/;
+
+      renderAppAt(["/login"]);
+      await act(() => vi.advanceTimersByTimeAsync(4_000));
+      expect(screen.queryByText(hint)).not.toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(2_000));
+      expect(screen.getByText(hint)).toBeInTheDocument();
+      // Past the old 15 s limit the app is still waiting rather than reporting a failure.
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      expect(screen.queryByText(/Can't reach the server/)).not.toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(screen.getByText(/Can't reach the server/)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
     }
   });
 });
