@@ -8,7 +8,7 @@ from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -491,3 +491,64 @@ def test_backfill_enforces_50k_cap_and_more_available(
 
     # Verify repository remaining count is zero
     assert repo.backfill_unpriced_events() == repo.backfill_unpriced_events()
+
+
+def test_backfill_update_reads_usage_events_only_once(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    """Regression: a self-join in the backfill UPDATE turns quadratic when statistics are stale."""
+    ws, _, tok, _ = _bootstrap_workspace(db_session, email="plan@example.com")
+    headers = {"Authorization": f"Bearer {tok}"}
+    now = datetime.now(UTC)
+    price = {
+        "provider": "openai",
+        "model": "plan-model",
+        "input_per_1m_usd": "1.00",
+        "output_per_1m_usd": "2.00",
+        "source_url": "https://openai.com/pricing",
+        "effective_from": (now - timedelta(days=1)).date().isoformat(),
+    }
+    created = client.post("/api/v1/pricing/models", json=price, headers=headers)
+    assert created.status_code == 201
+    db_session.add(
+        UsageEvent(
+            workspace_id=ws.id,
+            occurred_at=now,
+            app_name="plan-app",
+            provider="openai",
+            model="plan-model",
+            input_tokens=100,
+            output_tokens=50,
+            total_tokens=150,
+            token_source="measured",
+            latency_ms=10,
+            status="success",
+            cost_basis="none",
+        )
+    )
+    db_session.commit()
+
+    plans: list[str] = []
+
+    def explain(conn, cursor, statement, parameters, context, executemany):
+        if statement.lstrip().startswith(("UPDATE usage_events", "WITH")):
+            cursor.execute("EXPLAIN " + statement, parameters)
+            plans.append("\n".join(row[0] for row in cursor.fetchall()))
+
+    engine = db_session.get_bind().engine
+    event.listen(engine, "before_cursor_execute", explain)
+    try:
+        stats = PricingRepository(session=db_session, workspace_id=ws.id).backfill_unpriced_events()
+    finally:
+        event.remove(engine, "before_cursor_execute", explain)
+
+    assert stats.updated == 1
+    assert len(plans) == 1
+    scans = [
+        line
+        for line in plans[0].splitlines()
+        if " on usage_events" in line
+        and not line.lstrip().startswith(("Update on", "->  Bitmap Index"))
+    ]
+    assert len(scans) == 1, plans[0]

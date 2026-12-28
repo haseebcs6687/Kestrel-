@@ -20,7 +20,6 @@ from sqlalchemy import (
     update,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
-from sqlalchemy.orm import aliased
 
 from app.core.tenancy import WorkspaceScopedRepository
 from app.modules.pricing.cost import PriceSnapshot
@@ -216,46 +215,45 @@ class PricingRepository(WorkspaceScopedRepository):
 
         updated_count = 0
         if batch_ids:
-            price_alias = aliased(lateral_price)
-            matched_cte = (
-                select(
-                    UsageEvent.id.label("event_id"),
-                    price_alias.c.input_per_1m_usd.label("input_per_1m_usd"),
-                    price_alias.c.output_per_1m_usd.label("output_per_1m_usd"),
-                    func.round(
-                        (
-                            cast(UsageEvent.input_tokens, Numeric) * price_alias.c.input_per_1m_usd
-                            + cast(UsageEvent.output_tokens, Numeric)
-                            * price_alias.c.output_per_1m_usd
-                        )
-                        / cast(1_000_000, Numeric),
-                        8,
-                    ).label("computed_cost"),
+            # usage_events must appear only once in this statement. Joining it to itself let the
+            # planner, working from stale statistics, pick a nested loop of batch x batch rows.
+            effective_price_id = (
+                select(ModelPrice.id)
+                .where(
+                    ModelPrice.workspace_id == UsageEvent.workspace_id,
+                    ModelPrice.provider == UsageEvent.provider,
+                    ModelPrice.model == UsageEvent.model,
+                    ModelPrice.effective_from <= occurred_utc_date,
                 )
-                .select_from(UsageEvent)
-                .join(price_alias, text("true"))
+                .order_by(ModelPrice.effective_from.desc())
+                .limit(1)
+                .correlate(UsageEvent)
+                .scalar_subquery()
+            )
+            update_stmt = (
+                update(UsageEvent)
                 .where(
                     UsageEvent.workspace_id == self.workspace_id,
                     UsageEvent.id
                     == func.any(bindparam("batch_ids", batch_ids, type_=ARRAY(BigInteger))),
                     UsageEvent.cost_basis == "none",
-                )
-                .cte("matched_prices")
-            )
-
-            update_stmt = (
-                update(UsageEvent)
-                .where(
-                    UsageEvent.id == matched_cte.c.event_id,
-                    UsageEvent.workspace_id == self.workspace_id,
-                    UsageEvent.cost_basis == "none",
+                    ModelPrice.workspace_id == self.workspace_id,
+                    ModelPrice.id == effective_price_id,
                 )
                 .values(
-                    input_price_per_1m_usd=matched_cte.c.input_per_1m_usd,
-                    output_price_per_1m_usd=matched_cte.c.output_per_1m_usd,
-                    estimated_cost_usd=matched_cte.c.computed_cost,
+                    input_price_per_1m_usd=ModelPrice.input_per_1m_usd,
+                    output_price_per_1m_usd=ModelPrice.output_per_1m_usd,
+                    estimated_cost_usd=func.round(
+                        (
+                            cast(UsageEvent.input_tokens, Numeric) * ModelPrice.input_per_1m_usd
+                            + cast(UsageEvent.output_tokens, Numeric) * ModelPrice.output_per_1m_usd
+                        )
+                        / cast(1_000_000, Numeric),
+                        8,
+                    ),
                     cost_basis="list_price",
                 )
+                .execution_options(synchronize_session=False)
             )
             result = self.session.execute(update_stmt)
             updated_count = int(result.rowcount or 0)
