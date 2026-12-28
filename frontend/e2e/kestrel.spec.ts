@@ -12,7 +12,10 @@ function trackRuntimeErrors(page: Page) {
     errors.push(`pageerror: ${err.message}`);
   });
   page.on("console", (msg) => {
-    if (msg.type() === "error") {
+    // A visitor without a session gets 401 from the refresh probe; the browser logs it as an error.
+    const expectedSignedOutProbe =
+      msg.location().url.endsWith("/api/v1/auth/refresh") && msg.text().includes("401");
+    if (msg.type() === "error" && !expectedSignedOutProbe) {
       errors.push(`console.error: ${msg.text()}`);
     }
   });
@@ -77,7 +80,7 @@ test.describe("Kestrel end-to-end flows", () => {
     await expect(page).toHaveURL(/\/api-keys$/);
     await expect(page.getByRole("heading", { name: "API Keys", level: 1 })).toBeVisible();
 
-    await page.getByRole("button", { name: "Create API key" }).click();
+    await page.getByRole("button", { name: "Create API key" }).first().click();
     const keyDialog = page.getByRole("dialog");
     await keyDialog.getByLabel(/name/i).fill("E2E Ingest Key");
     await keyDialog.getByRole("button", { name: "Create key" }).click();
@@ -99,7 +102,7 @@ test.describe("Kestrel end-to-end flows", () => {
     await expect(page).toHaveURL(/\/pricing$/);
     await expect(page.getByRole("heading", { name: "Pricing", level: 1 })).toBeVisible();
 
-    await page.getByRole("button", { name: "Add price" }).click();
+    await page.getByRole("button", { name: "Add price" }).first().click();
     const priceDialog = page.getByRole("dialog");
     await priceDialog.getByLabel("Provider").fill("openai");
     await priceDialog.getByLabel("Model").fill("e2e-gpt-4o");
@@ -135,13 +138,13 @@ test.describe("Kestrel end-to-end flows", () => {
     ];
 
     for (const item of routeExpectations) {
-      await page.getByRole("link", { name: item.link }).click();
+      await page.getByRole("link", { name: item.link, exact: true }).click();
       await expect(page).toHaveURL(item.urlPattern);
       await expect(page.getByRole("heading", { name: item.heading, level: 1 })).toBeVisible();
     }
 
     // Switch to dark theme on /settings and capture desktop + mobile screenshots cleanly.
-    await page.getByRole("button", { name: "Dark" }).click();
+    await page.getByRole("button", { name: "Dark", exact: true }).click();
     await expect(page.locator("html")).toHaveClass(/\bdark\b/);
 
     await page.getByRole("link", { name: "Dashboard" }).click();
