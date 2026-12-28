@@ -225,6 +225,8 @@ cd backend
 $env:KESTREL_DEMO_PASSWORD = "<choose 12+ characters>"
 uv run python -m app.cli.seed_demo --days 30 --events-per-day 2000
 uv run python -m app.cli.seed_demo --days 30 --events-per-day 2000 --seed 42 --email demo@example.com --confirm
+# Re-seed from scratch so the sample data ends today:
+# uv run python -m app.cli.seed_demo --refresh --confirm
 # Optional: remove demo workspace/events cleanly:
 # uv run python -m app.cli.seed_demo --reset --confirm
 

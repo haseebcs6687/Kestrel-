@@ -4,7 +4,13 @@ import {
   SAFE_NETWORK_ERROR_MESSAGE,
   SAFE_SERVER_ERROR_MESSAGE,
 } from "@/lib/api/errors";
-import { getApiBaseUrl, notifySessionExpired, refreshSession } from "@/lib/api/session";
+import {
+  CSRF_HEADER_NAME,
+  CSRF_HEADER_VALUE,
+  getApiBaseUrl,
+  notifySessionExpired,
+  refreshSession,
+} from "@/lib/api/session";
 import { getAccessToken } from "@/lib/api/tokenStore";
 import type {
   ApiErrorBody,
@@ -20,6 +26,7 @@ export const REQUEST_TIMEOUT_MS = 15_000;
 
 const NO_RETRY_AUTH_PATHS = new Set([
   "/api/v1/auth/login",
+  "/api/v1/auth/demo-login",
   "/api/v1/auth/register",
   "/api/v1/auth/refresh",
   "/api/v1/auth/logout",
@@ -58,6 +65,12 @@ function parseFieldErrors(body: ApiErrorBody | null): Record<string, string> {
 function selectSafeHttpErrorMessage(path: string, status: number): string {
   if (path === "/api/v1/auth/login" && status === 401) {
     return "Invalid email or password.";
+  }
+  if (path === "/api/v1/auth/demo-login" && status === 404) {
+    return "The demo is not available right now.";
+  }
+  if (path === "/api/v1/auth/change-password" && status === 403) {
+    return "Password changes are disabled for the demo account.";
   }
   if (path === "/api/v1/auth/register" && status === 403) {
     return "Registration is currently disabled.";
@@ -240,6 +253,14 @@ export function loginRequest(payload: LoginRequest): Promise<TokenResponse> {
   return apiFetch<TokenResponse>("/api/v1/auth/login", {
     method: "POST",
     body: payload,
+    auth: false,
+  });
+}
+
+export function demoLoginRequest(): Promise<TokenResponse> {
+  return apiFetch<TokenResponse>("/api/v1/auth/demo-login", {
+    method: "POST",
+    headers: { [CSRF_HEADER_NAME]: CSRF_HEADER_VALUE },
     auth: false,
   });
 }

@@ -6,6 +6,32 @@
 
 ---
 
+## Screenshots
+
+Captured from a local run on seeded sample data, signed in as the read-only demo viewer.
+
+![Dashboard with request, token, cost and error-rate cards](docs/screenshots/desktop-dashboard.png)
+
+| Costs | Performance |
+|---|---|
+| ![Estimated cost over time with pricing coverage](docs/screenshots/desktop-costs.png) | ![Latency percentiles and distribution](docs/screenshots/desktop-performance.png) |
+| **Alerts** | **Mobile (390 px)** |
+| ![One firing and one resolved alert](docs/screenshots/desktop-alerts.png) | <img src="docs/screenshots/mobile-dashboard.png" alt="Dashboard on a phone screen" width="260"> <img src="docs/screenshots/mobile-login.png" alt="Sign-in screen with the live demo button" width="260"> |
+
+---
+
+## Read-Only Demo Mode
+
+A deployment can let visitors look around without creating an account. It is off by default.
+
+1. Seed the demo workspace (requires `APP_ENV=dev` and `KESTREL_DEMO_PASSWORD` for the demo admin): `uv run python -m app.cli.seed_demo --confirm`
+2. Set `DEMO_VIEWER_EMAIL=demo-viewer@example.com` on the API.
+3. Build the frontend with `VITE_DEMO_LOGIN=true` to show the **View live demo** button.
+
+The button signs in as a `viewer` without a password. The API only does this for an active viewer in a workspace whose slug starts with `demo-`, and that account cannot change its password. Sample data ends on the day it was seeded; `--refresh --confirm` deletes the demo workspace and seeds it again.
+
+---
+
 ## Verified Capabilities & Feature Matrix
 
 | Area | Implemented Capabilities | Key Modules / Docs |
@@ -97,8 +123,8 @@ Every push to `main` runs **7 GitHub Actions CI jobs** in [`.github/workflows/ci
 
 | Suite / CI Job | Scope | Verified Result |
 |---|---|---|
-| **Backend: lint, migrations, tests** | `ruff check`, `ruff format --check`, `alembic check` (zero schema drift), real PostgreSQL 17 integration & concurrency tests | **254 passed** |
-| **Frontend: lint, typecheck, tests, build** | `eslint .`, `prettier --check .`, `tsc -b --noEmit`, Vitest unit/component/XSS/axe suite, Vite production build | **80 passed** |
+| **Backend: lint, migrations, tests** | `ruff check`, `ruff format --check`, `alembic check` (zero schema drift), real PostgreSQL 17 integration & concurrency tests | **265 passed** |
+| **Frontend: lint, typecheck, tests, build** | `eslint .`, `prettier --check .`, `tsc -b --noEmit`, Vitest unit/component/XSS/axe suite, Vite production build | **81 passed** |
 | **E2E: Playwright against API and SPA** | Single-worker Chromium flows (`npm run test:e2e`, `frontend/e2e/`) against live FastAPI + PostgreSQL | **3 passed** |
 | **SDK: lint and tests** | `kestrel-client` transport, retry, queue, and extractor unit tests + Ruff | **20 passed** |
 | **Examples: lint and tests** | Offline contract tests against real `openai`, `ollama`, and `google-genai` response classes + Ruff | **6 passed** |
@@ -109,7 +135,9 @@ Every push to `main` runs **7 GitHub Actions CI jobs** in [`.github/workflows/ci
 ## Known Limitations
 
 - There is no public live demo yet; deployment configs exist but have not been activated.
-- Kestrel has no rate limiting of its own, including on login. Add it at the edge before exposing it publicly.
+- Rate limiting covers sign-in only. Ingest and analytics endpoints are not throttled.
+- Sign-in limits are kept in memory per API process: they reset on restart and are not shared between replicas.
+- Behind a reverse proxy the API sees the proxy's address unless the server is told to trust forwarded headers, so visitors share one per-address budget and repeated wrong passwords can lock an account's sign-in for 15 minutes.
 - The only browser tested end to end is Chromium.
 - The free-tier blueprint (`render.yaml`) has no background worker, so provider probes and alert evaluation run only on demand there.
 

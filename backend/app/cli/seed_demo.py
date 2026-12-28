@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import os
 import random
+import secrets
 import sys
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
@@ -17,6 +18,8 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.core.db import get_session_factory
+from app.modules.alerts import service as alerts_service
+from app.modules.alerts.models import Alert, AlertRule
 from app.modules.api_keys.models import ApiKey
 from app.modules.audit import service as audit_service
 from app.modules.audit.models import AuditLog
@@ -24,12 +27,14 @@ from app.modules.auth.models import RefreshToken, Role, User
 from app.modules.auth.security import hash_password
 from app.modules.pricing.cost import compute_cost_usd, select_price
 from app.modules.pricing.models import ModelPrice
+from app.modules.providers.models import ProviderConnection, ProviderHealthCheck
 from app.modules.usage.models import UsageEvent
 from app.modules.workspaces.models import Workspace
 
 DEMO_WORKSPACE_NAME = "Kestrel Demo Workspace"
 DEMO_WORKSPACE_SLUG = "demo-kestrel"
 DEMO_PASSWORD_ENV_VAR = "KESTREL_DEMO_PASSWORD"  # noqa: S105
+DEMO_VIEWER_EMAIL = "demo-viewer@example.com"
 DEMO_PRICE_SOURCE_URL = "https://example.com/kestrel-demo-prices"
 MIN_DEMO_PASSWORD_LEN = 12
 INSERT_CHUNK_SIZE = 2000
@@ -224,6 +229,10 @@ def _delete_demo_workspace(session: Session, workspace: Workspace) -> None:
     ws_id = workspace.id
     user_ids_stmt = select(User.id).where(User.workspace_id == ws_id)
     session.execute(delete(RefreshToken).where(RefreshToken.user_id.in_(user_ids_stmt)))
+    session.execute(delete(Alert).where(Alert.workspace_id == ws_id))
+    session.execute(delete(AlertRule).where(AlertRule.workspace_id == ws_id))
+    session.execute(delete(ProviderHealthCheck).where(ProviderHealthCheck.workspace_id == ws_id))
+    session.execute(delete(ProviderConnection).where(ProviderConnection.workspace_id == ws_id))
     session.execute(delete(AuditLog).where(AuditLog.workspace_id == ws_id))
     session.execute(delete(UsageEvent).where(UsageEvent.workspace_id == ws_id))
     session.execute(delete(ModelPrice).where(ModelPrice.workspace_id == ws_id))
@@ -261,11 +270,122 @@ def reset_demo(
     return True
 
 
+# (name, provider type, model, health checks oldest to newest as (status, latency, error type))
+DEMO_PROVIDERS: tuple[tuple[str, str, str, tuple[tuple[str, int | None, str | None], ...]], ...] = (
+    (
+        "demo-openai-compatible",
+        "openai_compatible",
+        "demo-gpt-4o",
+        (("healthy", 212, None), ("healthy", 198, None), ("healthy", 205, None)),
+    ),
+    (
+        "demo-gemini",
+        "gemini",
+        "demo-gemini-flash",
+        (("healthy", 340, None), ("unhealthy", None, "timeout"), ("degraded", 2900, None)),
+    ),
+    (
+        "demo-ollama",
+        "ollama",
+        "demo-llama",
+        (("healthy", 41, None), ("healthy", 38, None), ("healthy", 44, None)),
+    ),
+)
+
+# (name, metric, threshold, window minutes, provider scope, severity)
+DEMO_ALERT_RULES: tuple[tuple[str, str, str, int, str | None, str], ...] = (
+    ("Google error rate", "error_rate", "0.10", 1440, "google", "critical"),
+    ("p95 latency over 3 s", "latency_p95_ms", "3000", 1440, None, "warning"),
+    ("Daily spend over $5", "cost_usd_daily", "5", 1440, None, "info"),
+)
+
+
+def _ensure_viewer(session: Session, *, workspace: Workspace, email: str) -> None:
+    """Create the read-only account. Its password is random and never shown to anyone."""
+    existing = session.scalar(select(User).where(User.email == email))
+    if existing is not None:
+        if existing.workspace_id != workspace.id or existing.role != Role.VIEWER.value:
+            raise SeedGuardError(f"Email '{email}' is already used by a non-viewer account")
+        return
+    session.add(
+        User(
+            workspace_id=workspace.id,
+            email=email,
+            password_hash=hash_password(secrets.token_urlsafe(32)),
+            role=Role.VIEWER.value,
+            is_active=True,
+        )
+    )
+    session.flush()
+
+
+def _seed_providers(session: Session, *, workspace: Workspace, user: User, now: datetime) -> None:
+    """Add sample connections with a short health history, once per workspace."""
+    if session.scalar(
+        select(ProviderConnection.id)
+        .where(ProviderConnection.workspace_id == workspace.id)
+        .limit(1)
+    ):
+        return
+    for name, provider_type, model, checks in DEMO_PROVIDERS:
+        connection = ProviderConnection(
+            workspace_id=workspace.id,
+            name=name,
+            provider_type=provider_type,
+            # ".invalid" never resolves, so a probe cannot reach a real service.
+            base_url="https://provider.invalid/v1",
+            default_model=model,
+            created_by_user_id=user.id,
+        )
+        session.add(connection)
+        session.flush()
+        for age, (status, latency_ms, error_type) in enumerate(reversed(checks)):
+            session.add(
+                ProviderHealthCheck(
+                    workspace_id=workspace.id,
+                    provider_connection_id=connection.id,
+                    status=status,
+                    latency_ms=latency_ms,
+                    error_type=error_type,
+                    checked_at=now - timedelta(hours=age),
+                )
+            )
+    session.flush()
+
+
+def _seed_alerts(session: Session, *, workspace: Workspace, user: User, now: datetime) -> None:
+    """Add sample rules and let the real evaluator produce the incidents, once per workspace."""
+    if session.scalar(select(AlertRule.id).where(AlertRule.workspace_id == workspace.id).limit(1)):
+        return
+    for name, metric, threshold, window_minutes, provider, severity in DEMO_ALERT_RULES:
+        session.add(
+            AlertRule(
+                workspace_id=workspace.id,
+                name=name,
+                metric=metric,
+                comparator="gt",
+                threshold=Decimal(threshold),
+                window_minutes=window_minutes,
+                scope_provider=provider,
+                severity=severity,
+                is_enabled=True,
+                created_by_user_id=user.id,
+            )
+        )
+    session.flush()
+    # First at the end of the synthetic spend spike (two days back), then now. The spend incident
+    # that the first run opens is resolved by the second.
+    spike_day_end = datetime.combine(now.date() - timedelta(days=2), time.max, tzinfo=UTC)
+    for moment in (spike_day_end, now):
+        alerts_service.evaluate_workspace_alerts(session, workspace_id=workspace.id, now=moment)
+
+
 def seed_demo(
     session: Session,
     *,
     email: str = "demo@example.com",
     password: str,
+    viewer_email: str = DEMO_VIEWER_EMAIL,
     days: int = 30,
     events_per_day: int = 100,
     seed: int = 42,
@@ -279,6 +399,9 @@ def seed_demo(
     normalized_email = email.strip().lower()
     if not normalized_email or "@" not in normalized_email:
         raise SeedGuardError("Demo email must be a valid email address")
+    normalized_viewer = viewer_email.strip().lower()
+    if "@" not in normalized_viewer or normalized_viewer == normalized_email:
+        raise SeedGuardError("Viewer email must be a valid address different from the demo email")
     if len(password) < MIN_DEMO_PASSWORD_LEN:
         raise SeedGuardError(
             f"Demo password must be at least {MIN_DEMO_PASSWORD_LEN} characters long"
@@ -320,6 +443,8 @@ def seed_demo(
         session.flush()
     else:
         user = existing_user
+
+    _ensure_viewer(session, workspace=workspace, email=normalized_viewer)
 
     effective_now = _resolve_anchor_now(now=now, reference_date=reference_date)
     anchor_date = effective_now.date()
@@ -417,6 +542,9 @@ def seed_demo(
         for prov in inserted_providers:
             inserted_by_provider[prov] = inserted_by_provider.get(prov, 0) + 1
 
+    _seed_providers(session, workspace=workspace, user=user, now=effective_now)
+    _seed_alerts(session, workspace=workspace, user=user, now=effective_now)
+
     audit_service.record(
         session,
         workspace_id=workspace.id,
@@ -482,6 +610,17 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Demo admin account email.",
     )
     parser.add_argument(
+        "--viewer-email",
+        type=str,
+        default=DEMO_VIEWER_EMAIL,
+        help="Read-only demo account. Set DEMO_VIEWER_EMAIL to the same address for the API.",
+    )
+    parser.add_argument(
+        "--refresh",
+        action="store_true",
+        help="Delete the demo workspace and seed it again, so the data ends at today.",
+    )
+    parser.add_argument(
         "--reset",
         action="store_true",
         help="Delete only the demo-prefixed workspace and leave 0 demo rows.",
@@ -498,6 +637,9 @@ def main(argv: list[str] | None = None) -> int:
     """CLI entrypoint validating guards, running dry-run or seeding, and exiting cleanly."""
     parser = _build_parser()
     args = parser.parse_args(argv)
+    if args.reset and args.refresh:
+        print("Error: use either --reset or --refresh, not both.", file=sys.stderr)
+        return 2
 
     if args.days < 1 or args.days > 365:
         print("Error: --days must be between 1 and 365.", file=sys.stderr)
@@ -525,7 +667,8 @@ def main(argv: list[str] | None = None) -> int:
             f"  events_per_day: {args.events_per_day}\n"
             f"  total_events:   {total_events}\n"
             f"  seed:           {args.seed}\n"
-            f"  reset:          {args.reset}"
+            f"  reset:          {args.reset}\n"
+            f"  refresh:        {args.refresh}"
         )
         return 0
 
@@ -557,10 +700,11 @@ def main(argv: list[str] | None = None) -> int:
                 session,
                 email=args.email,
                 password=demo_password,
+                viewer_email=args.viewer_email,
                 days=args.days,
                 events_per_day=args.events_per_day,
                 seed=args.seed,
-                reset=False,
+                reset=args.refresh,
                 now=datetime.now(UTC),
             )
         except SeedGuardError as exc:

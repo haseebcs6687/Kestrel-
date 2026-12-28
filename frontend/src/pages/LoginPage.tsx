@@ -14,7 +14,9 @@ interface LoginLocationState {
 
 export function LoginPage() {
   useDocumentTitle("Sign in · Kestrel");
-  const { login, clearSessionExpiredNotice } = useAuth();
+  const { login, demoLogin, clearSessionExpiredNotice } = useAuth();
+  // Build-time switch: only deployments that run a demo workspace show the button.
+  const demoEnabled = import.meta.env.VITE_DEMO_LOGIN === "true";
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -45,6 +47,37 @@ export function LoginPage() {
     }
   }, [errorMessage, errorCount]);
 
+  async function signIn(attempt: () => Promise<void>) {
+    isSubmittingRef.current = true;
+    setSubmitting(true);
+    clearSessionExpiredNotice();
+
+    try {
+      await attempt();
+      const nextTarget = safeNextPath(searchParams.get("next"));
+      navigate(nextTarget, { replace: true });
+    } catch (err) {
+      setPassword("");
+      if (err instanceof ApiError) {
+        setErrorMessage(err.message);
+      } else {
+        setErrorMessage("Unable to sign in right now. Please try again.");
+      }
+      setErrorCount((n) => n + 1);
+    } finally {
+      isSubmittingRef.current = false;
+      setSubmitting(false);
+    }
+  }
+
+  async function handleDemo() {
+    if (isSubmittingRef.current) return;
+    setEmailError(null);
+    setPasswordError(null);
+    setErrorMessage(null);
+    await signIn(demoLogin);
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isSubmittingRef.current) return;
@@ -69,26 +102,7 @@ export function LoginPage() {
       return;
     }
 
-    isSubmittingRef.current = true;
-    setSubmitting(true);
-    clearSessionExpiredNotice();
-
-    try {
-      await login(trimmedEmail, password);
-      const nextTarget = safeNextPath(searchParams.get("next"));
-      navigate(nextTarget, { replace: true });
-    } catch (err) {
-      setPassword("");
-      if (err instanceof ApiError) {
-        setErrorMessage(err.message);
-      } else {
-        setErrorMessage("Unable to sign in right now. Please try again.");
-      }
-      setErrorCount((n) => n + 1);
-    } finally {
-      isSubmittingRef.current = false;
-      setSubmitting(false);
-    }
+    await signIn(() => login(trimmedEmail, password));
   }
 
   return (
@@ -204,6 +218,24 @@ export function LoginPage() {
             {submitting ? "Signing in…" : "Sign in"}
           </Button>
         </form>
+
+        {demoEnabled && (
+          <div className="space-y-2 border-t border-border pt-4">
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              className="w-full"
+              disabled={submitting}
+              onClick={() => void handleDemo()}
+            >
+              View live demo
+            </Button>
+            <p className="text-center text-xs text-muted-foreground">
+              Read-only access to sample data. No account needed.
+            </p>
+          </div>
+        )}
       </div>
     </AuthLayout>
   );

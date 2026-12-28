@@ -1,5 +1,16 @@
 # Implementation Log — Kestrel AI Control Center
 
+## 2026-12-29 — Read-only demo mode and sign-in rate limiting
+
+- Added opt-in password-less sign-in for a seeded `viewer` (`POST /api/v1/auth/demo-login`, `DEMO_VIEWER_EMAIL`, `VITE_DEMO_LOGIN`); password change is refused for that account.
+- Added in-memory sliding-window limits on failed logins and demo sign-ins, with `Retry-After`.
+- `seed_demo` now creates the viewer, three sample provider connections, three alert rules and their incidents, and has `--refresh`.
+- Fixed `seed_demo --reset` failing with a foreign-key error once the demo workspace had alert rules or provider connections.
+- Alert summaries no longer print eight decimal places for every number.
+- Verified locally: backend 265 passed, frontend 81 passed; screenshots in `docs/screenshots/`.
+
+---
+
 ## 2026-12-29 — Fixes: Backfill Query Plan, Sign-Out Redirect, E2E in CI
 
 - **Cost backfill could run for minutes.** The `UPDATE` joined `usage_events` to itself through a CTE. With stale planner statistics PostgreSQL chose a nested loop of batch × batch rows. The statement now reads `usage_events` once and joins only `model_prices`. A regression test checks the query plan. On a Windows development machine the 50k-row test went from 425 s to 20 s.

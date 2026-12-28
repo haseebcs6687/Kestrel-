@@ -14,6 +14,7 @@ from app.modules.analytics.router import router as analytics_router
 from app.modules.api_keys.router import router as api_keys_router
 from app.modules.api_keys.service import ApiKeyLimitError, ApiKeyNotFound
 from app.modules.audit.router import router as audit_router
+from app.modules.auth.limits import AuthLimiters
 from app.modules.auth.router import clear_refresh_cookie
 from app.modules.auth.router import router as auth_router
 from app.modules.auth.service import (
@@ -205,6 +206,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             content={"detail": "Alert not found"},
         )
 
+    app.state.auth_limiters = AuthLimiters()
     app.add_middleware(RequestIdAndLoggingMiddleware)
 
     # Unversioned infrastructure probes (ADR-014)

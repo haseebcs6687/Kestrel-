@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Response, status
+from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.config import (
@@ -15,6 +15,13 @@ from app.core.config import (
 )
 from app.core.db import get_db
 from app.modules.auth.dependencies import CurrentUser
+from app.modules.auth.limits import (
+    AuthLimiters,
+    client_address,
+    get_auth_limiters,
+    too_many_requests,
+)
+from app.modules.auth.models import User
 from app.modules.auth.schemas import (
     ChangePasswordRequest,
     LoginRequest,
@@ -30,7 +37,9 @@ from app.modules.auth.service import (
     InvalidCredentials,
     RegistrationDisabled,
     authenticate,
+    authenticate_demo_viewer,
     change_password,
+    is_demo_viewer,
     register,
 )
 from app.modules.auth.sessions import (
@@ -63,6 +72,27 @@ def clear_refresh_cookie(response: Response, settings: Settings) -> None:
         httponly=True,
         secure=settings.is_cookie_secure,
         samesite="strict",
+    )
+
+
+def _start_session(
+    db: Session, response: Response, settings: Settings, user: User
+) -> TokenResponse:
+    """Issue the refresh cookie and access token for an authenticated user."""
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    raw_refresh_token, _ = issue_refresh_token(
+        db=db,
+        user=user,
+        workspace_id=user.workspace_id,
+    )
+    db.commit()
+    set_refresh_cookie(response, raw_refresh_token, settings)
+    token, expires_in = create_access_token(user_id=user.id)
+    return TokenResponse(
+        access_token=token,
+        token_type="bearer",  # noqa: S106
+        expires_in=expires_in,
     )
 
 
@@ -108,13 +138,21 @@ def register_user(
 )
 def login_user(
     payload: LoginRequest,
+    request: Request,
     response: Response,
     db: Annotated[Session, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_settings)],
+    limiters: Annotated[AuthLimiters, Depends(get_auth_limiters)],
 ) -> TokenResponse:
     """Verify credentials, issue access token, and attach refresh token cookie."""
-    response.headers["Cache-Control"] = "no-store"
-    response.headers["Pragma"] = "no-cache"
+    email_key = payload.email.strip().lower()
+    client_key = f"{client_address(request)}|{email_key}"
+    # Reserve the attempt before verifying, so parallel guesses cannot slip past the limit.
+    if retry_after := limiters.client_and_email.acquire(client_key):
+        raise too_many_requests(retry_after)
+    if retry_after := limiters.email.acquire(email_key):
+        limiters.client_and_email.release(client_key)
+        raise too_many_requests(retry_after)
 
     try:
         user = authenticate(
@@ -122,12 +160,6 @@ def login_user(
             email=payload.email,
             password=payload.password,
         )
-        raw_refresh_token, _ = issue_refresh_token(
-            db=db,
-            user=user,
-            workspace_id=user.workspace_id,
-        )
-        db.commit()
     except InvalidCredentials as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -135,13 +167,41 @@ def login_user(
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
 
-    set_refresh_cookie(response, raw_refresh_token, settings)
-    token, expires_in = create_access_token(user_id=user.id)
-    return TokenResponse(
-        access_token=token,
-        token_type="bearer",  # noqa: S106
-        expires_in=expires_in,
-    )
+    limiters.client_and_email.reset(client_key)
+    limiters.email.release(email_key)
+    return _start_session(db, response, settings, user)
+
+
+@router.post(
+    "/demo-login",
+    response_model=TokenResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Sign in as the read-only demo viewer, if this deployment has one",
+)
+def demo_login(
+    request: Request,
+    response: Response,
+    db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    limiters: Annotated[AuthLimiters, Depends(get_auth_limiters)],
+    x_kestrel_client: Annotated[str | None, Header(alias=CSRF_HEADER_NAME)] = None,
+) -> TokenResponse:
+    """Open a session for the configured demo viewer without a password."""
+    if x_kestrel_client != CSRF_HEADER_VALUE:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid CSRF client header",
+        )
+    if retry_after := limiters.demo.acquire(client_address(request)):
+        raise too_many_requests(retry_after)
+
+    user = authenticate_demo_viewer(db, settings=settings)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Demo sign-in is not available",
+        )
+    return _start_session(db, response, settings, user)
 
 
 @router.post(
@@ -253,6 +313,12 @@ def change_user_password(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> Response:
     """Change the authenticated user's password, invalidate all sessions, and clear cookie."""
+    if is_demo_viewer(current_user, settings):
+        # Every visitor shares this account, so one of them must not be able to lock out the rest.
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Password changes are disabled for the demo account",
+        )
     change_password(
         db=db,
         user=current_user,

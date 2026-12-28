@@ -151,7 +151,7 @@ def test_pure_evaluator_comparisons_dedupe_and_transitions() -> None:
         observed=Decimal("0.25000000"),
         threshold=Decimal("0.05000000"),
     )
-    assert summary == "High Error Rate: error_rate is 0.25000000 (threshold >= 0.05000000)"
+    assert summary == "High Error Rate: error_rate is 0.25 (threshold >= 0.05)"
 
 
 def test_alert_rules_crud_rbac_and_tenant_isolation(

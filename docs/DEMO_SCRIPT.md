@@ -38,7 +38,7 @@ This script provides a crisp, repeatable live demo covering Kestrel's privacy-fi
   - Upstream provider keys are encrypted at rest with Fernet (`PROVIDER_CREDENTIALS_KEY`) and monitored by a decoupled APScheduler `app.worker` process that also evaluates workspace alert rules against a partial-unique firing index to avoid duplicate incident pages.
 
 ### 5. Observability, Testing & Production Close (`3:45 – 4:15`)
-- **Action**: Optionally flash the Grafana dashboard screenshot/tab (`infra/monitoring/`) or terminal summary showing all CI checks (`254` backend + `80` Vitest + `3` Playwright E2E + `20` SDK + `6` examples + Gitleaks).
+- **Action**: Optionally flash the Grafana dashboard screenshot/tab (`infra/monitoring/`) or terminal summary showing all CI checks (`265` backend + `81` Vitest + `3` Playwright E2E + `20` SDK + `6` examples + Gitleaks).
 - **Talking Points**:
   - Production deployment runs cleanly via `compose.prod.yaml` behind a single-origin Nginx proxy (`infra/nginx/default.conf`) with multi-stage non-root containers, custom-format backup scripts, and Prometheus `/metrics` with strict low-cardinality route labels.
 

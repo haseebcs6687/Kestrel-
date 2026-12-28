@@ -47,6 +47,12 @@ def decide_alert_transition(*, breached: bool, existing_firing: bool) -> AlertTr
     return "noop"
 
 
+def _plain_number(value: Decimal) -> str:
+    """Drop the storage scale's trailing zeros without switching to exponent notation."""
+    text = f"{value:f}"
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
 def format_alert_summary(
     *,
     rule_name: str,
@@ -57,5 +63,8 @@ def format_alert_summary(
 ) -> str:
     """Format concise human-readable incident summary bounded to 500 characters."""
     symbol = _COMPARATOR_SYMBOLS.get(comparator, comparator)
-    raw = f"{rule_name}: {metric} is {observed} (threshold {symbol} {threshold})"
+    raw = (
+        f"{rule_name}: {metric} is {_plain_number(observed)} "
+        f"(threshold {symbol} {_plain_number(threshold)})"
+    )
     return raw[:500]

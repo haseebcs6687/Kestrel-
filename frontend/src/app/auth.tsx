@@ -4,6 +4,7 @@ import {
   ApiError,
   RefreshUnavailableError,
   clearAccessToken,
+  demoLoginRequest,
   fetchMeRequest,
   loginRequest,
   logoutRequest,
@@ -33,6 +34,7 @@ interface AuthContextValue {
   /** True after an explicit sign-out, until the next sign-in. */
   signedOut: boolean;
   login: (email: string, password: string) => Promise<void>;
+  demoLogin: () => Promise<void>;
   register: (email: string, password: string, workspaceName: string) => Promise<RegisterOutcome>;
   logout: () => Promise<void>;
   retry: () => Promise<void>;
@@ -116,10 +118,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [queryClient]);
 
-  const login = useCallback(
-    async (email: string, password: string) => {
-      const tokenResp = await loginRequest({ email, password });
-      setAccessToken(tokenResp.access_token);
+  const openSession = useCallback(
+    async (accessToken: string) => {
+      setAccessToken(accessToken);
       try {
         const me = await fetchMeRequest();
         queryClient.clear();
@@ -136,6 +137,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     [queryClient],
   );
+
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const tokenResp = await loginRequest({ email, password });
+      await openSession(tokenResp.access_token);
+    },
+    [openSession],
+  );
+
+  const demoLogin = useCallback(async () => {
+    const tokenResp = await demoLoginRequest();
+    await openSession(tokenResp.access_token);
+  }, [openSession]);
 
   const register = useCallback(
     async (email: string, password: string, workspaceName: string): Promise<RegisterOutcome> => {
@@ -188,6 +202,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         sessionExpired,
         signedOut,
         login,
+        demoLogin,
         register,
         logout,
         retry,
