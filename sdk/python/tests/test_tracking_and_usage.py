@@ -243,6 +243,12 @@ def test_usage_extractors_dict_and_object_fakes() -> None:
             usage_metadata=SimpleNamespace(prompt_token_count=12, candidates_token_count=None)
         )
     ) == (12, 0)
+    # Thinking tokens are billed as output, including when no visible answer was produced
+    thinking = {"prompt_token_count": 100, "candidates_token_count": 40, "thoughts_token_count": 60}
+    assert usage_from_gemini({"usage_metadata": thinking}) == (100, 100)
+    assert usage_from_gemini(
+        {"usageMetadata": {"promptTokenCount": 9, "thoughtsTokenCount": 5}}
+    ) == (9, 5)
     assert usage_from_gemini({"usage_metadata": {"candidates_token_count": 40}}) is None
     assert usage_from_gemini({"usageMetadata": {"candidatesTokenCount": 8}}) is None
     assert usage_from_gemini(SimpleNamespace()) is None
