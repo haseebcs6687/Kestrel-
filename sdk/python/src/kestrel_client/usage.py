@@ -54,11 +54,16 @@ def usage_from_gemini(resp: Any) -> tuple[int, int] | None:
     if raw_candidates is None:
         raw_candidates = _get_attr_or_key(metadata, "candidatesTokenCount")
     if raw_candidates is None:
-        return prompt_count, 0
+        raw_candidates = 0
     candidates_count = _as_non_negative_int(raw_candidates)
     if candidates_count is None:
         return None
-    return prompt_count, candidates_count
+    # Thinking tokens are billed as output but are not part of candidates_token_count.
+    raw_thoughts = _get_attr_or_key(metadata, "thoughts_token_count")
+    if raw_thoughts is None:
+        raw_thoughts = _get_attr_or_key(metadata, "thoughtsTokenCount")
+    thoughts_count = _as_non_negative_int(raw_thoughts) or 0
+    return prompt_count, candidates_count + thoughts_count
 
 
 def estimate_tokens(text: str | None) -> int:
